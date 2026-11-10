@@ -128,7 +128,12 @@ readControls();
 
 // ---------- renderer, scene ----------
 const view = $('view');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); }
+catch (e) { // no WebGL: show a still of the model instead of an empty box
+  view.insertAdjacentHTML('afterbegin', '<img src="out/hub-cutaway.png" alt="Cutaway of the damper hub" style="width:100%;height:100%;object-fit:contain">');
+  $('hud').textContent = 'WebGL is not available: a still of the model'; throw e;
+}
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 renderer.localClippingEnabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
