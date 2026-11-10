@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+*~
+# org-mode LaTeX export intermediates
+*.tex
+*.aux
+*.log
+*.out
+*.toc
+_minted*/
+/_site/

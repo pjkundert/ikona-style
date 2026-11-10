@@ -1,0 +1,48 @@
+{
+  "name": "ikona-style",
+  "version": "0.1.0",
+  "description": "Dependency-free generator, animator and checker for Ikona-style internal reducing gear pairs: tooth flanks derived as exact conjugates of an Archimedes-spiral path of contact, plus phased multi-plate layouts.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./geometry": "./src/geometry.js",
+    "./derived": "./src/derived.js",
+    "./plates": "./src/plates.js",
+    "./interference": "./src/interference.js"
+  },
+  "files": [
+    "src",
+    "README.org",
+    "README-derivation.org",
+    "README-servo.org",
+    "LICENSE",
+    "COPYING"
+  ],
+  "scripts": {
+    "verify": "node scripts/verify.mjs",
+    "test": "node test/basic.test.mjs && node test/constraints.test.mjs && node test/derived.test.mjs && node test/plates.test.mjs",
+    "render": "node scripts/render.mjs",
+    "demo": "python3 -m http.server 8080"
+  },
+  "keywords": [
+    "gear",
+    "svg",
+    "internal gear",
+    "reducer",
+    "non-involute",
+    "conjugate",
+    "cycloidal",
+    "servo",
+    "actuator"
+  ],
+  "license": "GPL-3.0-or-later OR LicenseRef-Proprietary",
+  "private": true,
+  "dependencies": {},
+  "devDependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pjkundert/ikona-style.git"
+  },
+  "author": "Perry Kundert <perry@dominionrnd.com> (https://dominionrnd.com)"
+}

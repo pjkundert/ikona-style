@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ikona-style gear: how the tooth parameters constrain each other</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+ body{font:15px/1.45 system-ui,sans-serif;margin:0 auto;max-width:1150px;padding:16px 20px;background:#eceae4;color:#1d2330}
+ h1{font-size:22px;margin:4px 0} .lead{max-width:900px}
+ .panel{display:grid;grid-template-columns:1fr 430px;gap:18px;background:#f7f5f0;border-radius:10px;padding:14px 18px;margin:16px 0}
+ .panel h2{font-size:17px;margin:0 0 6px} .ctl{display:flex;gap:10px;align-items:center;margin:6px 0}
+ .ctl input{flex:1} table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums} td{padding:1px 8px 1px 0}
+ .clamp{color:#c07000;font-weight:bold} svg{background:#fff;border-radius:8px;width:430px;height:300px}
+ .key span{display:inline-block;margin-right:10px;font-size:12px} .key i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px}
+ @media (max-width:900px){.panel{grid-template-columns:1fr} svg{width:100%}}
+</style></head><body>
+<h1>Ikona-style internal gear: how the tooth parameters constrain each other</h1>
+<p class="lead">The teeth shown are <b>derived</b> from an analytic path of contact (see
+<a href="https://github.com/pjkundert/ikona-style/blob/main/README-derivation.org">README-derivation</a>). <b>Free parameters</b>: tooth count Z₁, tooth difference d, tooth module m, centre offset e, and the
+shape numbers (contact-window slip τ, tip height h, working depth w, tooth thickness, root clearance). <b>Derived</b>: the path of
+contact (an Archimedes spiral about the pinion centre, a and b fixed by the shape numbers), the rotation φ(θ) along it from the
+Willis condition, and both flanks as exact conjugates. Valid ranges come from the library's <code>constraints()</code>.
+Not affiliated with Ikona Gears.
+<a href="./">← animated demo</a></p>
+
+<div class="panel" id="p-z"><div><h2>1 · Tooth count Z₁ → size and curvature</h2>
+<div class="ctl"><label>Z₁</label><input type="range" data-k="ringTeeth"><b class="v"></b><span class="c"></span></div>
+<p>The teeth are laid out on reference circles of the tooth module (free: Z₁, m), so each tooth has the same pitch π·m and the
+rim curvature falls as Z grows. The pitch (rolling) radii R = eZ/d are derived from the offset and are much larger.</p>
+<p>$$r_1=\tfrac{Z_1 m_t}{2},\quad r_2=\tfrac{Z_2 m_t}{2},\quad p=\pi m_t,\quad \Delta\theta_1=\tfrac{2\pi}{Z_1},\quad \kappa_1=\tfrac1{r_1}$$</p>
+<table class="out"></table></div><svg viewBox="0 0 430 300"></svg></div>
+
+<div class="panel" id="p-d"><div><h2>2 · Tooth difference d → ratio and pinion size</h2>
+<div class="ctl"><label>d</label><input type="range" data-k="toothDifference"><b class="v"></b><span class="c"></span></div>
+<p>d is free and fixes Z₂ = Z₁ − d. With the ring fixed and the carrier as input, the reduction ratio Z₂/d is derived, as is the
+reference-radius gap r₁ − r₂ = d·m/2. A larger d forces a larger eccentricity (panel 3) and fewer teeth in contact. Tested for d = 1…4.</p>
+<p>$$Z_2=Z_1-d,\qquad i_{\text{fixed ring}}=\frac{Z_2}{d},\qquad r_1-r_2=\frac{d\,m_t}{2}$$</p>
+<table class="out"></table><p style="margin:8px 0 2px"><b>Path of contact</b> (green dots: contact points measured on the model over one
+tooth period, drawn in the carrier frame, which is the ring frame at the drawn instant; dashed: spiral fitted about the pinion centre O₂).
+They lie on the contacting flanks. <span class="busy"></span></p><table class="fit"></table></div><svg viewBox="0 0 430 300"></svg></div>
+
+<div class="panel" id="p-e"><div><h2>3 · Eccentricity e → orbit, pitch circles, contact zone</h2>
+<div class="ctl"><label>e (m<sub>t</sub>)</label><input type="range" data-k="eccentricity"><b class="v"></b><span class="c"></span></div>
+<div class="ctl"><label>d</label><input type="range" data-k="toothDifference" data-mirror="1"><b class="v"></b><span class="c"></span></div>
+<p class="busy" style="color:#c07000"></p><p>e is free. The pitch radii R = e·Z/d and the contact window θ = asin(τ/e) are derived from it: the path of contact is the spiral
+ρ(θ) = a + bθ about the pinion centre with a and b fixed by the tip height and working depth (README-derivation), and both flanks
+are the exact Willis conjugates of that path. The default e = √((d/2+ρ₀)²+τ₀²) m puts a tooth's mid-contact pose
+(ρ₀, τ₀) = (0.256, 0.640) m, relative to its socket, on the path (0.99 m for d = 1, 1.41 m for d = 2). A larger d means a larger e, so the window spans fewer teeth and contact moves toward the centre;
+the centre tooth carries no load.</p>
+<p>$$\rho=e\cos\theta-\tfrac d2,\quad \tau=e\sin\theta,\quad e^2=(d/2+\rho_0)^2+\tau_0^2,\quad R_{1,2}=\frac{e\,Z_{1,2}}{d}$$
+$$\rho(\theta)=a+b\theta,\quad a=r_2+hm-b\theta_1,\quad b=\frac{-wm}{\theta_2-\theta_1},\quad \frac{d\varphi}{d\theta}=-\left[1+b\left(\frac{1}{R_2\sin\theta}-\frac{\cos\theta}{\rho\sin\theta}\right)\right]$$</p>
+<table class="out"></table></div><svg viewBox="0 0 430 300"></svg></div>
+
+<div class="panel" id="p-f"><div><h2>4 · Tip fillet, radial root wall and socket relief</h2>
+<div class="ctl"><label>tipRadius = root fillet (m)</label><input type="range" data-k="tipRadius"><b class="v"></b><span class="c"></span></div>
+<div class="ctl"><label>tipMargin (m)</label><input type="range" data-k="tipMargin"><b class="v"></b><span class="c"></span></div>
+<div class="ctl"><label>socketRelief (m)</label><input type="range" data-k="socketRelief"><b class="v"></b><span class="c"></span></div>
+<div class="ctl"><label>wallClearance (m)</label><input type="range" data-k="wallClearance"><b class="v"></b><span class="c"></span></div>
+<p class="busy" style="color:#c07000"></p><p>All three are free, in modules. The exact conjugate flanks are continued past the end of the
+contact window by tipMargin + tipRadius (pinion past θ₁, ring past θ₂), then each tip corner is rounded with a circle of radius
+tipRadius tangent to the flank and the tip circle, so the fillet starts beyond the last contact point and the working flank is untouched.
+Each root circle is socketRelief deeper than the deepest reach of the mating tip at top dead centre. Below each tooth's lowest contact point the flank turns, through a short tangent blend (radius 0.1 m), into a straight radial wall (no undercut, no lean) that meets the root circle with a tangent fillet whose radius equals the mating tip radius (tipRadius drives both). The mating tip, past its last contact, continues on its own flank and then rounds, so it clears the radial wall. The wall starts where the mating tip's swept envelope is at least wallClearance from the wall line (all the way down to the root); if the short blend ends higher than that, a gentle tangent-continuous cubic carries the flank down to the wall start instead. Limits: the two fillets must fit on
+the tip flat (tipRadius ≤ max from <code>constraints()</code>), relief ≤ 0.3 m for root strength.</p>
+<p>$$r_{f1}=r_{t2}+e+s,\quad r_{f2}=r_{t1}-e-s$$
+$$\rho(\theta_1-\Delta_1)=\rho(\theta_1)+(\mu+r_c)m,\quad |C(\theta_2+\Delta_2)|=|C(\theta_2)|-(\mu+r_c)m$$</p>
+<table class="out"></table></div><svg viewBox="0 0 430 300"></svg></div>
+
+<p class="key"><span><i style="background:#3b6ea8"></i>ring</span><span><i style="background:#e0a030"></i>pinion</span><span><i style="background:#d0342c"></i>highlighted by the panel</span><span><i style="background:#2f8f4e"></i>path of contact</span><span><i style="background:#888"></i>reference circles</span></p>
+<script type="module">
+import { constraints, poseRuleEccentricity as defaultEccentricity, DERIVED_DEFAULTS, computeDerivedPair } from './src/index.js';
+let model = null, modelKey = '', pending = 0;
+const mkey = (c) => `${c.values.ringTeeth}/${c.values.toothDifference}/${c.values.eccentricity}/${c.values.tipRadius}/${c.values.tipMargin}/${c.values.socketRelief}/${c.values.wallClearance}/derived`;
+// model pair (envelope ring, exact contact) for panels 2, 3 and 4; rebuilt (debounced) when Z1, d or e change
+function ensureModel(c) {
+  const key = mkey(c);
+  if (key === modelKey) return; modelKey = key; const cNow = c; clearTimeout(pending);
+  document.querySelectorAll('.busy').forEach((el) => (el.textContent = 'computing contact…'));
+  pending = setTimeout(() => {
+    const g = computeDerivedPair({ ringTeeth: c.values.ringTeeth, pinionTeeth: c.values.ringTeeth - c.values.toothDifference, eccentricity: c.values.eccentricity, tipRadius: c.values.tipRadius, tipMargin: c.values.tipMargin, socketRelief: c.values.socketRelief, wallClearance: c.values.wallClearance, samples: 120, toothSamples: 30 });
+    // locus of contact points over one tooth period (carrier frame = ring frame at the drawn instant)
+    const pts = [], p2 = (2 * Math.PI) / g.Z2;
+    for (let i = 0; i < 48; i++) for (const q of g.contactsAt((p2 * i) / 48)) pts.push([q.x, q.y]);
+    // fit r = a + b*theta about O2, theta = |angle from TDC| (both sides mirrored)
+    const T = pts.map(([x, y]) => Math.abs(Math.atan2(x, y - g.e))), Rr = pts.map(([x, y]) => Math.hypot(x, y - g.e));
+    const n = T.length, mt = T.reduce((a, b) => a + b, 0) / n, mr = Rr.reduce((a, b) => a + b, 0) / n;
+    let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (T[i] - mt) * (Rr[i] - mr); sxx += (T[i] - mt) ** 2; }
+    const b = sxy / sxx, a = mr - b * mt; let ss = 0; for (let i = 0; i < n; i++) ss += (Rr[i] - a - b * T[i]) ** 2;
+    if (key !== modelKey) return; model = { key, g, pts, fit: { a, b, rms: Math.sqrt(ss / n), t0: Math.min(...T), t1: Math.max(...T) }, now: g.contactsAt(0) };
+    document.querySelectorAll('.busy').forEach((el) => (el.textContent = ''));
+    render(null);
+  }, 150);
+}
+let state = { ringTeeth: 60, toothDifference: 2, profile: 'derived' };
+const fmt = (v, n = 3) => (typeof v === 'number' ? +v.toFixed(n) : v);
+const TAU = 2 * Math.PI;
+// close-up of the top of the mesh in carrier frame, units of mt; view centred near (0, r1 - 0.5)
+function scene(svg, c, hl) {
+  const Z1 = c.values.ringTeeth, d = c.values.toothDifference, Z2 = Z1 - d, e = c.values.eccentricity ?? defaultEccentricity(d);
+  const r1 = Z1 / 2, r2 = Z2 / 2, spanT = hl.wide ? 18 : hl.zoom ? 2.4 : 4.5; // half-width of view in mt
+  const W = 430, H = 300, s = W / (2 * spanT), cy = hl.zoom && model ? (model.g.derivation.rt2 + model.g.e + model.g.derivation.rf1) / 2 - 1.0 : r1 - (hl.wide ? 5 : 0.5);
+  const X = (x) => W / 2 + x * s, Y = (y) => H / 2 - (y - cy) * s;
+  const keep = (P, ox, oy) => P.map(([x, y]) => [x + ox, y + oy]).concat([[P[0][0] + ox, P[0][1] + oy]]);
+  const path = (P) => P.map(([x, y], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join('');
+  const M = hl.model && model && model.key === mkey(c) ? model : null;
+  // the gears appear once the derived model is ready (computed debounced, in ensureModel); until then, only the circles
+  const ring = M ? keep(M.g.ring.outline, 0, 0) : null, pin = M ? keep(M.g.pinion.outline, 0, e) : null;
+  const circ = (cx, cy0, r, col, w = 1, dash = '') => { // arc of a big circle clipped to view: polyline
+    const P = []; for (let a = -0.6; a <= 0.6; a += 0.002) { const x = cx + r * Math.sin(a), y = cy0 + r * Math.cos(a); if (Math.abs(x) < spanT * 1.2) P.push([x, y]); }
+    return `<path d="${path(P)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${dash}"/>`; };
+  const red = '#d0342c', grey = '#999';
+  let o = `<rect width="${W}" height="${H}" fill="#fff"/>`;
+  if (ring) o += `<path d="${path(ring)}" fill="#3b6ea8" fill-opacity="0.18" stroke="#3b6ea8" stroke-width="1.6"/><path d="${path(pin)}" fill="#e0a030" fill-opacity="0.25" stroke="#c88a1a" stroke-width="1.6"/>`;
+  o += circ(0, 0, r1, hl.ref ? red : grey, hl.ref ? 1.5 : 0.7, '4 3') + circ(0, e, r2, hl.ref ? red : grey, hl.ref ? 1.5 : 0.7, '4 3');
+  if (hl.orbit) { o += `<circle cx="${X(0)}" cy="${Y(0)}" r="${e * s}" fill="none" stroke="${red}"/><line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(e)}" stroke="${red}" stroke-width="2"/>`;
+    o += circ(0, 0, (e * Z1) / d, red, 1.2, '6 3') + circ(0, e, (e * Z2) / d, red, 1.2, '6 3'); }
+  if (M && hl.contactTeeth) { // pinion teeth in contact now, coloured per flank
+    const n = M.g.pinion.samplesPerTooth, O = M.g.pinion.outline;
+    for (const q of M.now) { const P = []; for (let i = 0; i <= n; i++) { const [x, y] = O[(q.tooth * n + i) % O.length]; P.push([x, y + e]); }
+      o += `<path d="${path(P)}" fill="${q.flank ? '#2f8f4e' : '#d0342c'}" fill-opacity="0.55" stroke="none"/>`; } }
+  if (M && hl.path) { // measured contact locus (dots) + fitted spiral about O2 (line), same frame
+    o += M.pts.map(([x, y]) => `<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="1.3" fill="#2f8f4e"/>`).join('');
+    for (const sg of [-1, 1]) { const P = []; for (let th = M.fit.t0; th <= M.fit.t1; th += 0.002) { const r = M.fit.a + M.fit.b * th; P.push([sg * r * Math.sin(th), e + r * Math.cos(th)]); }
+      o += `<path d="${path(P)}" fill="none" stroke="#1d2330" stroke-width="1.2" stroke-dasharray="5 3"/>`; } }
+  if (M && hl.relief) { // derived tip / root circles, fillet starts, TDC tip-root clearance
+    const D = M.g.derivation, Lm = M.g.limits;
+    o += circ(0, e, D.rt2, red, 1.1) + circ(0, 0, D.rf1, red, 1.1, '2 2') + circ(0, 0, D.rt1, '#3b6ea8', 1.1) + circ(0, e, D.rf2, '#3b6ea8', 1.1, '2 2');
+    const yT = e + D.rt2, yR = D.rf1;
+    o += `<line x1="${X(0.15)}" y1="${Y(yT)}" x2="${X(0.15)}" y2="${Y(yR)}" stroke="${red}" stroke-width="2"/><text x="${X(0.2)}" y="${Y((yT + yR) / 2) + 4}" font-size="11" fill="${red}">TDC tip–root ${(yR - yT).toFixed(3)} m</text>`;
+    o += `<text x="8" y="${H - 8}" font-size="11" fill="#1d2330">BDC tip–tip ${Lm.bdcClearance.toFixed(3)} m · fillet starts ${Lm.filletStartBeyondContact2.toFixed(3)} / ${Lm.filletStartBeyondContact1.toFixed(3)} m past contact end</text>`;
+  }
+  if (hl.orbit) { // schematic inset (not to scale): O1, orbit e, O2, pitch circles touching at P
+    const bx = 12, by = H - 128, k = 46 / ((e * Z1) / d);
+    const R1 = 46, ee = e * 9, cx = bx + 70, cyy = by + 70;
+    o += `<g font-size="10" fill="#1d2330"><text x="${bx + 4}" y="${by - 4}">e = ${e.toFixed(3)} mₜ, R₁ = ${((e * Z1) / d).toFixed(1)} mₜ</text><rect x="${bx}" y="${by}" width="140" height="120" rx="6" fill="#fff" stroke="#ccc"/>` +
+      `<circle cx="${cx}" cy="${cyy}" r="${R1}" fill="none" stroke="#3b6ea8" stroke-dasharray="4 2"/><circle cx="${cx}" cy="${cyy - ee}" r="${R1 - ee}" fill="none" stroke="#e0a030" stroke-dasharray="4 2"/>` +
+      `<circle cx="${cx}" cy="${cyy}" r="${ee}" fill="none" stroke="${red}"/><circle cx="${cx}" cy="${cyy}" r="2"/><circle cx="${cx}" cy="${cyy - ee}" r="2"/><circle cx="${cx}" cy="${cyy - R1}" r="2.5" fill="${red}"/>` +
+      `<text x="${cx + 4}" y="${cyy + 10}">O₁</text><text x="${cx + 4}" y="${cyy - ee - 3}">O₂</text><text x="${cx + 5}" y="${cyy - R1 + 4}">P</text><text x="${bx + 4}" y="${by + 116}">e drawn ×9 (not to scale)</text></g>`;
+  }
+  svg.innerHTML = o;
+}
+function rows(tbl, list) { tbl.innerHTML = list.map(([k, v, r]) => `<tr><td>${k}</td><td><b>${v}</b></td><td>${r ?? ''}</td></tr>`).join(''); }
+function render(changed) {
+  const c = constraints(state, changed); state = { profile: 'derived', ...c.values };
+  document.querySelectorAll('input[data-k]').forEach((el) => { const k = el.dataset.k, r = c.ranges[k]; if (!r) return;
+    el.min = r.min; el.max = r.max; el.step = r.step; el.value = c.values[k];
+    el.parentElement.querySelector('.v').textContent = fmt(c.values[k]);
+    el.parentElement.querySelector('.c').innerHTML = c.clamped.includes(k) ? '<span class="clamp" title="clamped to the valid range">⚠ clamped</span>' : ''; });
+  const Z1 = c.values.ringTeeth, d = c.values.toothDifference, Z2 = Z1 - d, e = c.values.eccentricity, R = (k) => `${fmt(c.ranges[k].min)} … ${fmt(c.ranges[k].max)}`;
+  rows(document.querySelector('#p-z .out'), [['Z₁ (valid)', Z1, R('ringTeeth')], ['Z₂', Z2, R('pinionTeeth')], ['r₁, r₂ (m_t)', `${Z1 / 2}, ${Z2 / 2}`], ['tooth pitch angle Δθ₁', `${fmt(360 / Z1, 2)}°`], ['rim curvature κ₁ (1/m_t)', fmt(2 / Z1, 4)]]);
+  rows(document.querySelector('#p-d .out'), [['d (valid)', d, R('toothDifference')], ['ratio (fixed ring)', `${fmt(Z2 / d, 2)} : 1`, R('ratio')], ['r₁ − r₂ (m_t)', d / 2], ['default e (m_t)', fmt(defaultEccentricity(d))]]);
+  const th = DERIVED_DEFAULTS.slipWindow.map((t) => (Math.asin(Math.min(1, t / e)) * 180) / Math.PI);
+  rows(document.querySelector('#p-e .out'), [['e (valid)', fmt(e), R('eccentricity')], ['pose rule e(d)', fmt(defaultEccentricity(d))], ['ρ at TDC = e − d/2', fmt(e - d / 2)], ['pitch radii R₁, R₂ (m_t)', `${fmt((e * Z1) / d, 2)}, ${fmt((e * Z2) / d, 2)}`], ['vs tooth radii r₁, r₂', `${Z1 / 2}, ${Z2 / 2}`], ['contact zone θ', `${fmt(th[0], 1)}° … ${fmt(th[1], 1)}°`], ['≈ teeth per flank (window)', fmt((th[1] - th[0]) / (360 / Z2) , 1)], ['teeth in contact now (model)', model && model.key === mkey(c) ? model.now.length : '…']]);
+  if (model && model.key === mkey(c)) rows(document.querySelector('#p-d .fit'), [['contact points (one cycle)', model.pts.length], ['spiral about O₂: r = a + bθ', `a = ${fmt(model.fit.a, 2)}, b = ${fmt(model.fit.b, 2)} mₜ`], ['fit RMS (mₜ)', fmt(model.fit.rms, 4)], ['θ range', `${fmt(model.fit.t0 * 57.2958, 1)}° … ${fmt(model.fit.t1 * 57.2958, 1)}°`]]);
+  scene(document.querySelector('#p-z svg'), c, { ref: true, wide: true, model: true });
+  scene(document.querySelector('#p-d svg'), c, { ref: true, wide: true, path: true, model: true });
+  scene(document.querySelector('#p-e svg'), c, { orbit: true, wide: true, model: true, contactTeeth: true });
+  const Lm = model && model.key === mkey(c) ? model.g.limits : null;
+  rows(document.querySelector('#p-f .out'), [['tipRadius (valid)', fmt(c.values.tipRadius), R('tipRadius')], ['tipMargin (valid)', fmt(c.values.tipMargin), R('tipMargin')], ['socketRelief (valid)', fmt(c.values.socketRelief), R('socketRelief')], ['root fillet = tipRadius (m)', fmt(c.values.tipRadius)], ['wall clearance to mating tip, pinion / ring (m)', Lm && Lm.wallClearance ? `${fmt(Lm.wallClearance.pinion)} / ${fmt(Lm.wallClearance.ring)}` : '…'], ['radial wall length pinion / ring (m)', Lm && Lm.rootWall ? `${fmt(Lm.rootWall.pinion.length)} / ${fmt(Lm.rootWall.ring.length)}` : '…'],
+    ['tip flat after rounding, pinion / ring (m)', Lm ? `${fmt(Lm.tipFlat2)} / ${fmt(Lm.tipFlat1)}` : '…'], ['fillet start past contact end (m)', Lm ? `${fmt(Lm.filletStartBeyondContact2)} / ${fmt(Lm.filletStartBeyondContact1)}` : '…'],
+    ['TDC tip–root clearance (m)', fmt(c.values.socketRelief)], ['BDC tip–tip clearance (m)', Lm ? fmt(Lm.bdcClearance) : '…'], ['teeth per flank (path)', Lm ? fmt(Lm.contactRatioPath, 2) : '…']]);
+  scene(document.querySelector('#p-f svg'), c, { zoom: true, model: true, relief: true, contactTeeth: true });
+  ensureModel(c);
+}
+document.querySelectorAll('input[data-k]').forEach((el) => el.addEventListener('input', () => { state[el.dataset.k] = +el.value; if (el.dataset.k === 'toothDifference') delete state.eccentricity; render(el.dataset.k); }));
+render(null);
+addEventListener('load', () => window.renderMathInElement?.(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }] }));
+</script></body></html>

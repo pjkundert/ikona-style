@@ -1,0 +1,27 @@
+{
+ "10/9": {
+  "steps": 200,
+  "maxOverlapArea_m2": 1.2477322991567185e-08,
+  "maxOverlapDepth_m": 9.473887625672184e-07
+ },
+ "20/19": {
+  "steps": 200,
+  "maxOverlapArea_m2": 2.392249674528864e-08,
+  "maxOverlapDepth_m": 1.0650391643846374e-06
+ },
+ "30/28": {
+  "steps": 200,
+  "maxOverlapArea_m2": 6.915285091875858e-09,
+  "maxOverlapDepth_m": 3.6280435620636234e-07
+ },
+ "40/39": {
+  "steps": 200,
+  "maxOverlapArea_m2": 4.182122228621442e-08,
+  "maxOverlapDepth_m": 9.562987795328201e-07
+ },
+ "80/78": {
+  "steps": 200,
+  "maxOverlapArea_m2": 2.0162898492188827e-08,
+  "maxOverlapDepth_m": 4.490188083705756e-07
+ }
+}

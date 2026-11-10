@@ -1,0 +1,102 @@
+{
+ "20/19": {
+  "pinion": {
+   "maxDiscreteCurvature_perM": 8.33,
+   "smallestFilletCurvature_perM": 8.33,
+   "maxTangentJumpDeg": 3.715,
+   "contactEndTangentJumpDeg": 0.2305,
+   "curvatureBefore_perM": 0.5039,
+   "curvatureAfter_perM": 0.5333,
+   "vertexSpacing_m": 0.0344
+  },
+  "ring": {
+   "maxDiscreteCurvature_perM": 10,
+   "smallestFilletCurvature_perM": 8.33,
+   "maxTangentJumpDeg": 3.776,
+   "contactEndTangentJumpDeg": 1.0784,
+   "curvatureBefore_perM": 10,
+   "curvatureAfter_perM": 0.5285,
+   "vertexSpacing_m": 0.0413
+  }
+ },
+ "40/39": {
+  "pinion": {
+   "maxDiscreteCurvature_perM": 8.33,
+   "smallestFilletCurvature_perM": 8.33,
+   "maxTangentJumpDeg": 3.734,
+   "contactEndTangentJumpDeg": 0.1883,
+   "curvatureBefore_perM": 0.5712,
+   "curvatureAfter_perM": 0.5632,
+   "vertexSpacing_m": 0.0388
+  },
+  "ring": {
+   "maxDiscreteCurvature_perM": 10,
+   "smallestFilletCurvature_perM": 8.33,
+   "maxTangentJumpDeg": 3.764,
+   "contactEndTangentJumpDeg": 1.0653,
+   "curvatureBefore_perM": 10,
+   "curvatureAfter_perM": 0.5307,
+   "vertexSpacing_m": 0.0406
+  }
+ },
+ "30/28": {
+  "pinion": {
+   "maxDiscreteCurvature_perM": 10.1,
+   "smallestFilletCurvature_perM": 8.33,
+   "maxTangentJumpDeg": 3.728,
+   "contactEndTangentJumpDeg": 0.6007,
+   "curvatureBefore_perM": 2.1741,
+   "curvatureAfter_perM": 0.3245,
+   "vertexSpacing_m": 0.0331
+  },
+  "ring": {
+   "maxDiscreteCurvature_perM": 10,
+   "smallestFilletCurvature_perM": 8.33,
+   "maxTangentJumpDeg": 3.768,
+   "contactEndTangentJumpDeg": 0.9314,
+   "curvatureBefore_perM": 10,
+   "curvatureAfter_perM": 0.4315,
+   "vertexSpacing_m": 0.0343
+  }
+ },
+ "60/56": {
+  "pinion": {
+   "maxDiscreteCurvature_perM": 16.41,
+   "smallestFilletCurvature_perM": 8.33,
+   "maxTangentJumpDeg": 3.739,
+   "contactEndTangentJumpDeg": 0.8165,
+   "curvatureBefore_perM": 2.9496,
+   "curvatureAfter_perM": 0.2096,
+   "vertexSpacing_m": 0.0336
+  },
+  "ring": {
+   "maxDiscreteCurvature_perM": 22.86,
+   "smallestFilletCurvature_perM": 8.33,
+   "maxTangentJumpDeg": 3.759,
+   "contactEndTangentJumpDeg": 0.9232,
+   "curvatureBefore_perM": 8.9706,
+   "curvatureAfter_perM": 0.3639,
+   "vertexSpacing_m": 0.0313
+  }
+ },
+ "80/78": {
+  "pinion": {
+   "maxDiscreteCurvature_perM": 8.86,
+   "smallestFilletCurvature_perM": 8.33,
+   "maxTangentJumpDeg": 3.742,
+   "contactEndTangentJumpDeg": 0.5235,
+   "curvatureBefore_perM": 1.5088,
+   "curvatureAfter_perM": 0.3539,
+   "vertexSpacing_m": 0.0376
+  },
+  "ring": {
+   "maxDiscreteCurvature_perM": 10,
+   "smallestFilletCurvature_perM": 8.33,
+   "maxTangentJumpDeg": 3.757,
+   "contactEndTangentJumpDeg": 0.9447,
+   "curvatureBefore_perM": 10,
+   "curvatureAfter_perM": 0.4628,
+   "vertexSpacing_m": 0.0333
+  }
+ }
+}

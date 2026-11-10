@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ikona-style demo</title>
+<style>
+ body{font:14px system-ui,sans-serif;margin:0;display:flex;flex-wrap:wrap;gap:16px;padding:16px;background:#eceae4;color:#1d2330}
+ #stage{width:min(80vh,92vw);height:min(80vh,92vw);background:#f7f5f0;border-radius:8px}
+ form{display:grid;grid-template-columns:auto 170px 64px 18px;gap:8px 10px;align-content:start}
+ output{font-variant-numeric:tabular-nums}
+ .clamp{color:#c07000;font-weight:bold;visibility:hidden} .clamp.on{visibility:visible}
+ .row[hidden]{display:none}
+ #info{grid-column:1/5;white-space:pre-line;font-size:13px;margin-top:8px}
+ .err{color:#b00}
+</style></head>
+<body>
+<div id="stage"></div>
+<p style="position:absolute;right:16px;bottom:8px;margin:0"><a href="explainer.html">How the tooth parameters constrain each other →</a></p>
+<form id="f">
+ <label>Profile</label><select id="profile" style="grid-column:2/5"><option value="derived">derived (default, first principles)</option><option value="thin-clipped">thin clipped</option><option value="classic">classic</option></select>
+ <label>Configuration</label><select id="configuration" style="grid-column:2/5"><option>fixed-ring</option><option>fixed-pinion</option><option>fixed-carrier</option></select>
+</form>
+<script type="module">
+// Static page: relative ESM import, no build step (GitHub Pages / Cloudflare Pages).
+import { createIkonaGear, constraints, constrainedOptions } from './src/index.js';
+const $ = (id) => document.getElementById(id), form = $('f');
+const SLIDERS = [['ringTeeth', 'Ring teeth Z1'], ['pinionTeeth', 'Pinion teeth Z2'], ['toothDifference', 'Tooth difference d'], ['ratio', 'Ratio'],
+  ['eccentricity', 'Offset e (m)'], ['tipClip', 'Tip clip (m)'], ['spiralB', 'Spiral b'],
+  ['tipRadius', 'Tip & root fillet radius (m)'], ['tipMargin', 'Tip margin (m)'], ['socketRelief', 'Socket relief (m)'], ['wallClearance', 'Root wall clearance (m)']];
+for (const [k, label] of SLIDERS) form.insertAdjacentHTML('beforeend',
+  `<label class="row" data-k="${k}">${label}</label><input class="row" data-k="${k}" type="range" id="${k}"><output class="row" data-k="${k}" id="${k}o"></output><span class="row clamp" data-k="${k}" id="${k}c" title="value was clamped to the valid range">⚠</span>`);
+form.insertAdjacentHTML('beforeend', `<label>Speed (rev/s in)</label><input type="range" id="sp" min="0" max="2" step="0.01" value="0.25"><output id="spo">0.25</output><span></span>
+ <label>Overlay</label><input type="checkbox" id="ov" checked><span></span><span></span>
+ <label></label><button type="button" id="pp">Pause</button><span></span><span></span><div id="info"></div>`);
+let state = { ringTeeth: 20, toothDifference: 1, profile: 'derived', configuration: 'fixed-ring' };
+const gear = createIkonaGear($('stage'), { ringTeeth: 20, pinionTeeth: 19, overlay: true, speed: 0.25 });
+function apply(changed) {
+  const c = constraints(state, changed);
+  state = { profile: c.profile, configuration: c.configuration, ...c.values };
+  for (const [k] of SLIDERS) {
+    const on = k in c.ranges; form.querySelectorAll(`[data-k="${k}"]`).forEach((el) => (el.hidden = !on)); if (!on) continue;
+    const r = c.ranges[k], el = $(k);
+    el.min = r.min; el.max = r.max; el.step = r.step; el.disabled = r.min === r.max; el.value = c.values[k];
+    $(k + 'o').value = k === 'ratio' ? c.values.ratio.toFixed(2) : Number.isInteger(c.values[k]) ? c.values[k] : (+c.values[k]).toFixed(3);
+    $(k + 'c').classList.toggle('on', c.clamped.includes(k));
+  }
+  try {
+    gear.update({ ...constrainedOptions(c), overlay: $('ov').checked });
+    const g = gear.geometry; $('info').className = '';
+    $('info').textContent = `ratio = ${g.ratio.toFixed(3)} : 1 ${g.reversed ? '(output reversed)' : ''}\n` +
+      (Number.isFinite(g.contactRatio) ? `spiral-path contact ratio per flank ≈ ${g.contactRatio.toFixed(2)}` : `e = ${g.e.toFixed(3)} m, pitch radii ${g.R1.toFixed(1)} / ${g.R2.toFixed(1)} m\nteeth in contact at TDC: ${g.contactsAt(0).length}`) +
+      `\n⚠ = value clamped to its valid range.\nFlanks derived from an analytic path of contact (README-derivation.org). Not affiliated with Ikona Gears.`;
+  } catch (e) { $('info').className = 'err'; $('info').textContent = e.message; }
+}
+for (const [k] of SLIDERS) $(k).addEventListener('change', () => { state[k] = +$(k).value; if (k === 'pinionTeeth') delete state.toothDifference; apply(k); });
+for (const k of ['profile', 'configuration']) $(k).addEventListener('change', () => { state[k] = $(k).value; delete state.eccentricity; delete state.tipClip; delete state.spiralB; delete state.tipRadius; delete state.tipMargin; delete state.socketRelief; delete state.wallClearance; apply(k); });
+$('ov').addEventListener('change', () => gear.setOverlay($('ov').checked));
+$('sp').addEventListener('input', () => { gear.setSpeed(+$('sp').value); $('spo').value = $('sp').value; });
+let on = true; $('pp').onclick = () => { on = !on; on ? gear.play() : gear.pause(); $('pp').textContent = on ? 'Pause' : 'Play'; };
+apply(null);
+</script>
+</body></html>

@@ -1,0 +1,100 @@
+#+title: ikona-style: Ikona-Style Internal Gears and Servos
+#+author: Perry Kundert
+#+email: perry@dominionrnd.com
+#+OPTIONS: ^:nil toc:nil
+
+A dependency-free JavaScript module that generates, animates and checks /Ikona-style/ internal
+gear pairs: a ring with \(Z_1\) teeth meshing with a pinion of \(Z_2=Z_1-d\) teeth, for \(d\) of
+1 to 4.  One such stage reduces by \(Z_2/d\) -- 100:1 from a 101/100 pair -- with many teeth in
+contact and no contact at the line of centres.
+
+The tooth flanks are /derived/: exact conjugates of an Archimedes-spiral path of contact about the
+pinion centre, from Willis's condition (README-derivation.org).  Phased multi-plate layouts for
+balanced servos are in README-servo.org.
+
+- Live demo: https://pjkundert.github.io/ikona-style/
+- Explainer (how the parameters constrain each other): https://pjkundert.github.io/ikona-style/explainer.html
+- Notes (PDF): [[https://pjkundert.github.io/ikona-style/docs/README-derivation.pdf][derivation]], [[https://pjkundert.github.io/ikona-style/docs/README-servo.pdf][servos]]
+
+[[./out/derived-20-19-0.png]]
+
+Ikona is a name used by Ikona Gears for its products; this project is not affiliated with them.
+"Ikona-style" refers to the public, expired-patent idea behind them (US 5,505,668; see
+README-derivation.org).  The geometry has been checked for interference and contact, but not
+validated for load capacity or manufacture.
+
+* Use
+
+  No dependencies: copy =src/= or install from git.  ES modules; Node or browser.
+
+  #+begin_src js
+  import { createIkonaGear, gearSvgPaths, createGeometry, plateLayout } from 'ikona-style';
+
+  // Browser: animated SVG
+  const gear = createIkonaGear(document.getElementById('stage'), { ringTeeth: 20, pinionTeeth: 19, overlay: true });
+  gear.pause(); gear.setSpeed(1); gear.play(); gear.update({ ringTeeth: 60, toothDifference: 2 });
+
+  // Node or browser: geometry and static SVG
+  const g = createGeometry({ ringTeeth: 80, pinionTeeth: 78 });        // outlines, limits, contactsAt(phi)
+  const { svg } = gearSvgPaths({ ringTeeth: 40 }, 0.3);                  // input angle (rad)
+
+  // Phased plates: tooth clocking, identical parts, balance
+  plateLayout({ ringTeeth: 101, pinionTeeth: 100, plates: 3, cranks: 6 });
+  #+end_src
+
+  | option                             | default        | meaning                                                   |
+  |------------------------------------+----------------+-----------------------------------------------------------|
+  | =ringTeeth=, =pinionTeeth=         | 20 / 19        | \(Z_1\), \(Z_2\); or give one and =toothDifference=        |
+  | =ratio=                            |                | solve tooth counts for a ratio in the =configuration=      |
+  | =configuration=                    | =fixed-ring=   | =fixed-ring= (\(Z_2/d\), reversed), =fixed-pinion= (\(Z_1/d\)), =fixed-carrier= (\(Z_1/Z_2\)) |
+  | =module=                           | 1              | tooth module \(m\); all lengths scale with it             |
+  | =eccentricity=                     | pose rule      | centre offset \(e\) (× \(m\)): 0.99, 1.41, 1.87, 2.35 for \(d=1..4\) |
+  | =tipRadius=, =tipMargin=           | 0.12, 0.02     | tip fillet; exact flank kept this far past contact (× \(m\)) |
+  | =socketRelief=, =wallClearance=    | 0.08, 0.02     | root depth below the mating tip; root wall clearance (× \(m\)) |
+  | =profile=                          | =derived=      | also =classic=, =thin-clipped= (earlier spiral-about-\(P\) models) |
+  | =speed=, =overlay=, =colors=       | 0.25, false    | animation: input rev/s; path of contact and contacts      |
+
+  =constraints(options, changedKey)= returns consistent, clamped values and the valid range of every
+  parameter (the demo uses it).  Other exports: =computeDerivedPair=, =derivePath=,
+  =DERIVED_DEFAULTS=, =contactsAt=, =measurePath=, =interferenceCheck=, =kinematics=,
+  =resolveTeeth=, =ratioFor=, =plateRingOffset=.
+
+* Profiles
+
+  - =derived= (default) :: both flanks exact conjugates of the spiral path, with tip fillets,
+    relieved sockets and a radial, undercut-free root wall.  Zero interference for \(d=1..4\); at
+    \(Z_1=60\), 6.0, 4.5, 3.0 and 2.5 teeth per flank in contact for \(d=1..4\).
+
+    [[./out/derived-80-78-0.png]]
+
+  - =classic=, =thin-clipped= :: earlier models, with a spiral path about the pitch point.  Their
+    contact ratio is below 1 for \(d=1\) (0.65--0.92 at 10/9..40/39), so they are kept only for
+    comparison.  =clipped-A..C= are experiments with an envelope-cut ring.
+
+* Phased Plates
+
+  Two or more pinion plates, orbiting out of phase on shared cranks, balance the shaking force (and,
+  stacked right, the rocking couple) and spread the load over several zones of the ring.  The
+  plates' teeth must be clocked to their phase; =plateLayout= says how, and when identical parts
+  will do.  See README-servo.org, which also sizes an energy-recovering active suspension damper.
+
+  [[./out/plates-41-40-N3.png]]
+
+* Development
+
+  | =make test=    | unit tests (=npm test=)                                                    |
+  | =make verify=  | full-revolution interference and contact report → =out/verify.txt=         |
+  | =make data=    | outline continuity, root clearance, exact polygon overlap → =data/=        |
+  | =make render=  | README figures → =out/= (headless Chrome; set =CHROME=)                    |
+  | =make demo=    | serve the demo at http://localhost:8080/                                   |
+  | =make docs=    | README-derivation and README-servo → =docs/*.pdf=, =docs/*.txt= (Emacs, LaTeX) |
+  | =make nix-…=   | any target in the flake's devShell (=nix-docs= uses its Emacs + LaTeX shell) |
+
+  The demo and explainer are static (=index.html=, =explainer.html= import =./src/index.js=).
+  =.github/workflows/pages.yml= publishes them to GitHub Pages on every push to =main=.
+
+* License
+
+  GPL-3.0-or-later, or a commercial license from Dominion Research & Development Corp. (see
+  =LICENSE=).  Engineering support for Ikona-style gear forms and servos:
+  https://dominionrnd.com/products/ikona-gears
