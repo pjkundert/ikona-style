@@ -28,9 +28,9 @@ active suspension damper.
   2. Three equal plates at 120° cancel the force but leave a rocking couple \(\sqrt3\) times that of
      two plates.  If you want three contact zones (a thin ring stays rounder), use a mirrored
      stack, 0°/120°/240°/240°/120°/0°: balanced, with identical plates.
-  3. Use 3, 4 or 6 cranks, not 5.  The crank count should be a multiple of the number of phases
-     (6 suits both 2 and 3), so identical plates can be assembled turned.  Three is the fewest with
-     no dead point.  More share the load but need tighter hole positions, since every extra crank
+  3. Match the crank count to the plates.  If identical plates must be turned at assembly, it must
+     be a multiple of the number of phases (6 suits both 2 and 3); if \(N\,|\,d\) they go in alike,
+     and any count will do (eg. 41/39 on five cranks).  Three is the fewest with no dead point.  More share the load but need tighter hole positions, since every extra crank
      is a redundant constraint.
   4. Pick tooth counts so the plates are identical parts: a tooth difference \(d\) divisible by the
      number of phases \(N\), or \(\gcd(Z_2,N)\,|\,d\) with the plates turned at assembly.  Prefer
@@ -39,7 +39,9 @@ active suspension damper.
      the output from the ring.  Its outside diameter /is/ the band drum, at a ratio of \(Z_1/d\).
   6. Budget the inertia.  The reflected mass is \(b=J\,(N/r)^2\): at 102:1 on an 82 mm drum, every
      \(10^{-6}\,\mathrm{kg\,m^2}\) at the motor shaft looks like 1.5 kg at the stem.  The orbiting plates
-     count (\(J=M_p e^2\)), as does the rotor.
+     count (\(J=M_p e^2\)), as does the rotor.  But a rotor sized to the peak torque adds
+     \(b\approx\rho F^2/(2\pi L\eta^2\sigma^2)\) /whatever the ratio/; its length \(L\) and torque
+     density \(\sigma\) decide (see The Rotor Sets the Inertance).
   7. Choose the machine for fail-safety.  A permanent-magnet machine with shorted windings still
      damps if the drive fails; a switched-reluctance machine does not, so it needs a passive
      fallback.
@@ -176,9 +178,9 @@ active suspension damper.
   | plates, 0.3 kg orbiting at \(e=1.49\) mm    | 1.0 kg                |
 
   A car's unsprung mass per corner is a few tens of kg, so a conventional servo motor would
-  dominate the ride.  The design wants a rotor of very low inertia that is fast and
-  low-torque -- which is exactly what the 100:1 ratio makes possible.  The controller can cancel
-  some of the residual inertance, at the cost of power and bandwidth.  Notes:
+  dominate the ride.  The design wants a rotor of very low inertia that is fast and low-torque.
+  The ratio makes it fast and low-torque, but not, by itself, low in inertance (below).  The
+  controller can cancel some of the residual inertance, at the cost of power and bandwidth.  Notes:
 
   - Gear loads :: 3 kN on an 82 mm drum is about 250 N·m.  Size the module, face width and material
     for peak loads, assuming load is shared over only part of the teeth geometrically in contact.
@@ -191,6 +193,49 @@ active suspension damper.
   - Stroke :: 150 mm on an 82 mm drum is 0.29 rev, well within one wrap of each band.  Band
     thickness against drum radius sets the bending-fatigue life.
 
+** The Rotor Sets the Inertance
+
+   Size the rotor to the peak torque, \(T=Fr/(N\eta)\), at a torque per rotor volume \(\sigma\):
+   its volume is \(V=T/\sigma\), and a solid rotor of length \(L\) has radius
+   \(r_{rot}^2=V/(\pi L)\) and inertia \(J=\tfrac12\rho V r_{rot}^2\).  Then
+
+   \[ b=J\Big(\frac{N}{r}\Big)^2=\frac{\rho F^2}{2\pi L\,\eta^2\sigma^2}. \]
+
+   The ratio \(N\) and drum radius \(r\) cancel: they set the rotor's radius and speed, not the
+   inertance it adds.  That depends on the peak force, squared, on the rotor's length, and on its
+   torque density, squared.  Air-cooled industrial machines are rated roughly 7--30
+   \(\mathrm{kN\,m/m^3}\) continuous; short peaks allow more.  For steel and \(\eta=0.9\):
+
+   | peak force, \(\sigma\)   | \(L=20\) mm | 50 mm   | 100 mm  | 200 mm  | \(L\) for 5 kg |
+   |-------------------------+------------+---------+---------+---------+---------------|
+   | 2 kN, 30 kN·m/m³        | 343 kg     | 137 kg  | 69 kg   | 34 kg   | 1.37 m        |
+   | 2 kN, 60 kN·m/m³        | 86 kg      | 34 kg   | 17 kg   | 8.6 kg  | 0.34 m        |
+   | 1 kN, 60 kN·m/m³        | 21 kg      | 8.6 kg  | 4.3 kg  | 2.1 kg  | 86 mm         |
+   | 0.5 kN, 30 kN·m/m³      | 21 kg      | 8.6 kg  | 4.3 kg  | 2.1 kg  | 86 mm         |
+
+   So the machine should be long and thin, as torque-dense as possible (which favours permanent
+   magnets over switched reluctance), and sized for the force the controller must deliver
+   /quickly/.  A passive damper or bypass in parallel can take the rare peaks: it also covers the
+   fail-safe case, and lets the machine be sized for the control forces.
+
+** A 3D Model
+
+   [[./out/hub-cutaway.png]]
+
+   =hub.html= (live: https://pjkundert.github.io/ikona-style/hub.html) is an experimental 3D model
+   of such a hub, with the sizing above built in.  A 41/39 pair (20.5:1; \(d=2\), so the A-2B-A
+   plates are identical and assembled alike, any crank count suits, and the two phases' meshes
+   are half a tooth apart) has its plates held non-rotating by five crankshafts journalled in the
+   housing.  The ring is the band drum, and a central eccentric shaft carries the rotor of a
+   switched-reluctance machine, whose stator, windings and inverter are on the housing.  It
+   animates a stem input, lights the phase being excited (generating while damping, motoring while
+   pushing), and reports speeds, torques, force capability and the inertance of each part.  Other
+   tooth pairs (20/19, 21/20, 101/100), two plates instead of three, and 6/4, 8/6 or 12/8 machines
+   can be chosen.  =test/hub.test.mjs= checks the model's plate poses against the tooth outlines,
+   and the commutation.
+
+   [[./out/hub-bands.png]]
+
 * Using the Code
 
   #+begin_src js
@@ -200,6 +245,10 @@ active suspension damper.
   //   shakingForce: 0, shakingCouple: 1.732, ... }
   plateLayout({ ringTeeth: 102, pinionTeeth: 101, plates: 2, phase: [0, 1, 0], widths: [1, 2, 1] });
   // A-2B-A: { identical: { rotateDeg: [0, 180, 0] }, shakingForce: 0, shakingCouple: 0, ... }
+
+  import { hubLayout, hubSizing } from './src/hub.js';     // the damper hub of hub.html (experimental)
+  hubSizing(hubLayout(), { rotorRadius: 14, stackLength: 20 }, { Fpeak: 2000 });
+  // { ratio: 20.5, rpmPerMs: 5291, Treq: 4.01, Tcap: 0.37, Fcap: 184, bTotal: 2.4, bSized: 343, ... }
   #+end_src
 
   =node scripts/render-plates.mjs 41/40 3 6= draws a layout (=out/plates-41-40-N3.png=).

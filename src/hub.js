@@ -1,0 +1,171 @@
+// Experimental: an energy-recovering damper hub (pure; Node or browser).  Used by hub.html (3D model).
+//
+// A shock-absorber stem pulls two counter-wound steel bands on a drum.  The drum is the ring of an
+// Ikona-style pair, run backwards as a speed increaser with the pinion plates NON-rotating: M crankshafts
+// journalled in the housing hold the plates' orientation, and a central eccentric shaft is driven at
+// Z1/d times the drum speed, carrying the rotor of a switched-reluctance (SR) machine whose stator,
+// windings and power electronics are on the housing.  See README-servo.org.
+//
+// Frames: hub axis +z; the plates orbit in the xy plane; lengths in mm, angles in rad (CCW about +z).
+// With the eccentric at angle E, plate k (orbit phase alpha_k, teeth turned beta_k relative to its crank
+// holes) is centred at e(-sin(E + alpha_k), cos(E + alpha_k)) and does not turn; the ring turns E d / Z1.
+import { computeDerivedPair } from './derived.js';
+import { plateLayout } from './plates.js';
+const TAU = 2 * Math.PI;
+export const RHO_STEEL = 7850; // kg/m^3
+
+/** Tooth pairs near 20:1 (ring output, ratio Z1/d), and 101/100 for comparison. */
+export const HUB_PRESETS = {
+  '41/39': { ringTeeth: 41, pinionTeeth: 39, cranks: 5, note: '20.5:1; d = 2: identical plates, assembled alike; any crank count; meshes staggered half a tooth' },
+  '20/19': { ringTeeth: 20, pinionTeeth: 19, cranks: 6, note: '20:1; d = 1: identical plates, the 180° ones turned 180° (even crank count)' },
+  '21/20': { ringTeeth: 21, pinionTeeth: 20, cranks: 6, note: '21:1; d = 1: the 180° plates are a different part, teeth clocked half a pitch' },
+  '101/100': { ringTeeth: 101, pinionTeeth: 100, cranks: 6, note: '101:1; d = 1: clocked plates (Z2 even), small teeth' },
+};
+
+/** Closed-polygon Ramer-Douglas-Peucker: drop points within tol of the chord. */
+export function simplify(pts, tol) {
+  const c = [...pts, pts[0]], n = c.length, keep = new Uint8Array(n);
+  keep[0] = keep[n - 1] = 1;
+  const stack = [[0, n - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop(), [ax, ay] = c[a], [bx, by] = c[b], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+    let dmax = 0, idx = -1;
+    for (let i = a + 1; i < b; i++) {
+      const d = len > 1e-12 ? Math.abs((c[i][0] - ax) * dy - (c[i][1] - ay) * dx) / len : Math.hypot(c[i][0] - ax, c[i][1] - ay);
+      if (d > dmax) { dmax = d; idx = i; }
+    }
+    if (dmax > tol) { keep[idx] = 1; stack.push([a, idx], [idx, b]); }
+  }
+  return c.filter((_, i) => keep[i] && i < n - 1);
+}
+
+/** Area and polar second moment about the origin of a simple polygon (any winding). */
+export function polygonMoments(pts) {
+  let A = 0, J = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length], cr = x0 * y1 - x1 * y0;
+    A += cr / 2; J += (cr * (x0 * x0 + x0 * x1 + x1 * x1 + y0 * y0 + y0 * y1 + y1 * y1)) / 12;
+  }
+  return { area: Math.abs(A), J: Math.sign(A) * J };
+}
+const rot = ([x, y], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+
+/**
+ * Hub layout (mm).  plates: 3 = "A-2B-A" (half/full/half widths at 0/180/0 deg; fully balanced), 2 = equal
+ * plates at 0/180 (force balanced; leaves a rocking couple).  ringRoot sets the scale (module = ringRoot /
+ * ring root radius in modules); the drum is the ring's outside, drumWall beyond its roots.
+ */
+export function hubLayout({ ringTeeth = 41, pinionTeeth = 39, plates = 3, cranks = 5, ringRoot = 32, drumWall = 5,
+  stack = 18, plateGap = 0.6, shaftRadius = 3, journalRadius = 2, tol = 0.004 } = {}) {
+  const g = computeDerivedPair({ ringTeeth, pinionTeeth, samples: 120, toothSamples: 24 });
+  const Z1 = g.Z1, Z2 = g.Z2, d = Z1 - Z2, m = ringRoot / g.ring.rootRadius, e = g.e * m;
+  const lay = plates === 3
+    ? plateLayout({ ringTeeth, pinionTeeth, plates: 2, cranks, phase: [0, 1, 0], widths: [1, 2, 1] })
+    : plateLayout({ ringTeeth, pinionTeeth, plates: 2, cranks });
+  const wsum = lay.widths.reduce((s, w) => s + w, 0), unit = (stack - plateGap * (lay.widths.length - 1)) / wsum;
+  let z = -stack / 2;
+  const layers = lay.widths.map((w, i) => {
+    const z0 = z; z += w * unit + plateGap;
+    return { alpha: (lay.phaseDeg[i] * Math.PI) / 180, beta: lay.beta[i], width: w * unit, z0, z1: z0 + w * unit, name: plates === 3 ? (w > 1 ? 'B' : 'A') : 'AB'[i] };
+  });
+  const rShaftLobe = shaftRadius + e + 0.8, rBore = rShaftLobe + 1.2;          // eccentric lobe, needle race, plate bore
+  const rCrankLobe = journalRadius + e + 0.6, rHole = rCrankLobe + 1.0;         // one-piece crank: lobe encloses the journal
+  const rPlateRoot = g.pinion.rootRadius * m, rCrank = (rBore + rPlateRoot) / 2; // crank circle centred in the web
+  const crankAt = [...Array(cranks).keys()].map((j) => rot([0, rCrank], (TAU * j) / cranks));
+  const scale = (pts) => pts.map(([x, y]) => [x * m, y * m]);
+  return {
+    Z1, Z2, d, m, e, ratio: Z1 / d, plates, cranks, layout: lay, layers, stack,
+    ringRoot, rDrum: ringRoot + drumWall, rRingTip: g.ring.tipRadius * m, rPlateRoot, rPlateTip: g.pinion.tipRadius * m,
+    shaftRadius, rShaftLobe, rBore, journalRadius, rCrankLobe, rHole, rCrank, crankAt,
+    webs: { bore: rCrank - rHole - rBore, root: rPlateRoot - rCrank - rHole, between: 2 * rCrank * Math.sin(Math.PI / cranks) - 2 * rHole },
+    ringOutline: scale(simplify(g.ring.outline, tol)),     // ring tooth boundary, ring frame
+    plateOutline: scale(simplify(g.pinion.outline, tol)),  // pinion tooth boundary, plate frame (teeth not yet turned by beta)
+  };
+}
+
+/** Pose of every part for drum (ring) angle `drum` (rad). */
+export function hubPose(L, drum) {
+  const E = (drum * L.Z1) / L.d;
+  return {
+    drum, eccentric: E,
+    plates: L.layers.map((l) => ({ x: -L.e * Math.sin(E + l.alpha), y: L.e * Math.cos(E + l.alpha), rot: 0 })),
+  };
+}
+/** Plate k's outline (teeth turned beta_k) and its holes, in its own (non-rotating) frame. */
+export function plateShape(L, k) {
+  return {
+    outline: L.plateOutline.map((p) => rot(p, L.layers[k].beta)),
+    holes: [{ c: [0, 0], r: L.rBore }, ...L.crankAt.map((c) => ({ c, r: L.rHole }))],
+  };
+}
+
+/** SR machine outlines: Ns stator / Nr rotor poles (6/4, 8/6, 12/8), pole arcs ~0.48 and ~0.36 of pitch. */
+export function srArcs(Ns, Nr) { const bs = (0.48 * TAU) / Ns; return { bs, br: Math.min(1.07 * bs, 0.42 * (TAU / Nr)) }; }
+function polarPoles(n, arc, rOn, rOff, phase = 0, seg = 6) {
+  const pts = [], pitch = TAU / n;
+  for (let i = 0; i < n; i++) {
+    const c = phase + i * pitch;
+    for (let s = 0; s <= seg; s++) { const a = c - arc / 2 + (arc * s) / seg; pts.push([rOn * Math.cos(a), rOn * Math.sin(a)]); }
+    for (let s = 0; s <= seg; s++) { const a = c + arc / 2 + ((pitch - arc) * s) / seg; pts.push([rOff * Math.cos(a), rOff * Math.sin(a)]); }
+  }
+  return pts;
+}
+export function srRotorOutline(r, Ns, Nr) { return polarPoles(Nr, srArcs(Ns, Nr).br, r, 0.72 * r); }
+export function srStatorBore(rBore, rYoke, Ns, Nr) { return polarPoles(Ns, srArcs(Ns, Nr).bs, rBore, rYoke); }
+
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+export const srPhases = (Ns, Nr) => Ns / gcd(Ns, Nr); // 6/4 and 12/8: 3 phases; 8/6: 4
+
+/**
+ * Which phase (0..q-1; stator pole i is phase i mod q) to excite, or -1: motoring excites a phase while its inductance rises (rotor pole
+ * approaching alignment), generating while it falls.  rotor: rotor angle (rad), dir: sign of its speed.
+ */
+export function srPhase(rotor, dir, generating, Ns = 6, Nr = 4) {
+  if (!dir) return -1;
+  const q = srPhases(Ns, Nr), rp = TAU / Nr, stroke = TAU / (q * Nr);
+  for (let j = 0; j < q; j++) {
+    let dl = (((rotor - (TAU * j) / Ns) % rp) + rp) % rp; if (dl >= rp / 2) dl -= rp; // rotor pole vs phase j, (-rp/2, rp/2]
+    const ahead = dir > 0 ? dl : -dl; // > 0: past alignment in the direction of travel
+    if (generating ? ahead >= 0 && ahead < stroke : ahead < 0 && ahead >= -stroke) return j;
+  }
+  return -1;
+}
+
+/**
+ * Mass properties and drive sizing (SI).  sr: { rotorRadius, stackLength (mm), Ns, Nr, trv (N m / m^3, peak
+ * torque per rotor volume) }; Fpeak (N), vmax (m/s), eta (gear x machine).  Inertances are the apparent
+ * mass at the stem: b = J_highspeed (N/r)^2 + J_ring / r^2.
+ */
+export function hubSizing(L, { rotorRadius = 14, stackLength = 20, Ns = 6, Nr = 4, trv = 30e3 } = {}, { Fpeak = 2000, vmax = 2, eta = 0.9 } = {}) {
+  const mm = 1e-3, N = L.ratio, r = L.rDrum * mm, k = N / r;
+  const disc = (rad, len) => ({ M: RHO_STEEL * Math.PI * (rad * mm) ** 2 * len * mm, J: 0.5 * RHO_STEEL * Math.PI * (rad * mm) ** 4 * len * mm });
+  // rotor: salient outline less the shaft
+  const ro = polygonMoments(srRotorOutline(rotorRadius, Ns, Nr)), sh = disc(L.shaftRadius, stackLength);
+  const Jrotor = RHO_STEEL * stackLength * mm * Math.abs(ro.J) * mm ** 4 - sh.J;
+  // plates (translate on the orbit e) and the lobes of the shaft and cranks (spin about their own axes)
+  const holesArea = Math.PI * (L.rBore ** 2 + L.cranks * L.rHole ** 2);
+  const plateArea = polygonMoments(L.plateOutline).area - holesArea;
+  const plateMass = L.layers.map((l) => RHO_STEEL * plateArea * mm ** 2 * l.width * mm);
+  const Mp = plateMass.reduce((s, x) => s + x, 0), Jorbit = Mp * (L.e * mm) ** 2;
+  const lobe = (rl, w) => { const c = disc(rl, w); return c.J + c.M * (L.e * mm) ** 2; };
+  const span = L.stack + 16;
+  const Jshaft = disc(L.shaftRadius, span + stackLength + 12).J + L.layers.reduce((s, l) => s + lobe(L.rShaftLobe, l.width), 0);
+  const Jcranks = L.cranks * (disc(L.journalRadius, span).J + L.layers.reduce((s, l) => s + lobe(L.rCrankLobe, l.width), 0));
+  const ringArea = Math.PI * L.rDrum ** 2 - polygonMoments(L.ringOutline).area, ringLen = L.stack + 2;
+  const Jring = RHO_STEEL * ringLen * mm * (0.5 * Math.PI * (L.rDrum * mm) ** 4 - Math.abs(polygonMoments(L.ringOutline).J) * mm ** 4);
+  const Vrotor = Math.PI * (rotorRadius * mm) ** 2 * stackLength * mm, Tcap = trv * Vrotor;
+  const b = { rotor: Jrotor * k * k, shaftCranks: (Jshaft + Jcranks) * k * k, plates: Jorbit * k * k, ring: Jring / (r * r) };
+  const omegaMax = k * vmax;
+  return {
+    ratio: N, drumRadius: r,
+    rpmPerMs: (k * 60) / TAU,                       // motor rpm per m/s of stem speed
+    rpmMax: (omegaMax * 60) / TAU, tipSpeed: omegaMax * rotorRadius * mm,
+    Treq: (Fpeak * r) / (N * eta), Tcap, Fcap: (Tcap * N * eta) / r,
+    Jrotor, Jshaft, Jcranks, Jorbit, Jring, plateMass, plateArea, ringMass: RHO_STEEL * ringArea * mm ** 2 * ringLen * mm,
+    b, bTotal: b.rotor + b.shaftCranks + b.plates + b.ring,
+    // A rotor sized just to the peak torque (solid-cylinder J), of this length: independent of ratio and drum.
+    bSized: (RHO_STEEL * Fpeak ** 2) / (2 * Math.PI * stackLength * mm * eta ** 2 * trv ** 2),
+    rSized: Math.sqrt((Fpeak * r) / (N * eta) / (trv * Math.PI * stackLength * mm)) / mm, // its radius (mm)
+    L5: (RHO_STEEL * Fpeak ** 2) / (2 * Math.PI * 5 * eta ** 2 * trv ** 2),                  // its length (m) for b = 5 kg
+  };
+}

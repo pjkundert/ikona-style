@@ -1,0 +1,65 @@
+// Damper hub (hub.js, hub.html): the world poses mesh, crank lobes sit in the plate holes, the SR
+// commutation partitions a rotor pole pitch, and the sizing scales as claimed.
+import assert from 'node:assert/strict';
+import { hubLayout, hubPose, plateShape, srPhase, srPhases, hubSizing, HUB_PRESETS, polygonMoments } from '../src/hub.js';
+const TAU = 2 * Math.PI;
+
+function radial(outline) { // star-shaped boundary radius by angle
+  const p = outline.map(([x, y]) => [((Math.atan2(y, x) % TAU) + TAU) % TAU, Math.hypot(x, y)]).sort((a, b) => a[0] - b[0]);
+  return (t) => { t = ((t % TAU) + TAU) % TAU; let lo = 0, hi = p.length - 1; if (t <= p[0][0] || t >= p[hi][0]) return p[0][1];
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; (p[mid][0] <= t ? (lo = mid) : (hi = mid)); }
+    return p[lo][1] + ((t - p[lo][0]) / (p[hi][0] - p[lo][0] || 1)) * (p[hi][1] - p[lo][1]); };
+}
+
+// 1. every plate of every preset, posed in the world (non-rotating, on its orbit) and taken into the turning
+//    ring's frame: never overlaps the ring, and always touches it, over two mesh periods of the drum
+for (const [name, p] of Object.entries(HUB_PRESETS)) for (const plates of [2, 3]) {
+  const L = hubLayout({ ...p, plates, tol: 1e-7 }), R = radial(L.ringOutline), steps = 60; // full outlines
+  assert.ok(L.layout.meshes, `${name}: layout meshes`);
+  for (let k = 0; k < L.layers.length; k++) {
+    const { outline } = plateShape(L, k); let pen = -Infinity, minTouch = Infinity;
+    for (let s = 0; s < steps; s++) {
+      const drum = ((2 * TAU) / L.Z1) * (s / steps), pose = hubPose(L, drum), pl = pose.plates[k], c = Math.cos(-drum), sn = Math.sin(-drum);
+      let touch = 0;
+      for (const [x, y] of outline) {
+        const X = x + pl.x, Y = y + pl.y, u = c * X - sn * Y, v = sn * X + c * Y, gap = R(Math.atan2(v, u)) - Math.hypot(u, v);
+        pen = Math.max(pen, -gap / L.m); if (gap < 0.01 * L.m) touch++;
+      }
+      minTouch = Math.min(minTouch, touch);
+    }
+    assert.ok(pen < 1e-3, `${name} plates=${plates} layer ${k}: overlaps the ring by ${pen.toFixed(4)} m`);
+    assert.ok(minTouch > 0, `${name} plates=${plates} layer ${k}: lost contact`);
+  }
+  // crank lobe centres (journal + e at the layer's phase, turning with E) coincide with the plate holes
+  const pose = hubPose(L, 0.37);
+  L.layers.forEach((l, k) => L.crankAt.forEach(([cx, cy]) => {
+    const lobe = [cx - L.e * Math.sin(pose.eccentric + l.alpha), cy + L.e * Math.cos(pose.eccentric + l.alpha)];
+    const hole = [cx + pose.plates[k].x, cy + pose.plates[k].y];
+    assert.ok(Math.hypot(lobe[0] - hole[0], lobe[1] - hole[1]) < 1e-9);
+  }));
+  assert.ok(L.webs.bore > 0.5 && L.webs.root > 0.5 && L.webs.between > 0.5, `${name}: plate webs ${JSON.stringify(L.webs)}`);
+}
+console.log('hub poses mesh, cranks align ok');
+
+// 2. SR commutation: exactly one phase per stroke, for motoring and generating, either direction
+for (const [Ns, Nr] of [[6, 4], [8, 6], [12, 8]]) for (const gen of [false, true]) for (const dir of [1, -1]) {
+  const seen = new Set();
+  for (let i = 0; i < 720; i++) { const ph = srPhase((TAU * (i + 0.5)) / 720, dir, gen, Ns, Nr); assert.ok(ph >= 0, `${Ns}/${Nr}`); seen.add(ph); }
+  assert.equal(seen.size, srPhases(Ns, Nr));
+}
+// motoring excites the phase the rotor is approaching; generating the one it has just passed
+assert.equal(srPhase(-0.1, 1, false), 0); assert.equal(srPhase(0.1, 1, true), 0); assert.equal(srPhase(0.1, -1, false), 0);
+console.log('SR commutation ok');
+
+// 3. sizing: ratio and speeds; a torque-sized rotor's inertance does not depend on the ratio
+const L = hubLayout(), S = hubSizing(L, { rotorRadius: 14, stackLength: 20 }, { Fpeak: 2000, vmax: 2 });
+assert.equal(S.ratio, 20.5);
+assert.ok(Math.abs(S.rpmPerMs - (20.5 / 0.037) * 60 / TAU) < 1e-6);
+assert.ok(S.Fcap < S.Treq * 20.5 * 0.9 / 0.037 && S.Tcap < S.Treq); // a 28 mm rotor cannot make 2 kN at 20:1
+const sq = polygonMoments([[0, 0], [2, 0], [2, 2], [0, 2]]); assert.ok(Math.abs(sq.area - 4) < 1e-12 && Math.abs(sq.J - 32 / 3) < 1e-12);
+for (const N of [10, 20, 100]) { // rotor radius from the torque at fixed length: b = J (N/r)^2 is the same
+  const r = 0.037, F = 2000, T = (F * r) / (N * 0.9), V = T / 30e3, len = 0.05, rr = Math.sqrt(V / (Math.PI * len));
+  const b = 0.5 * 7850 * V * rr * rr * (N / r) ** 2;
+  assert.ok(Math.abs(b / hubSizing(L, { stackLength: 50 }, { Fpeak: F }).bSized - 1) < 1e-9);
+}
+console.log('hub sizing ok');

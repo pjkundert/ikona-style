@@ -9,6 +9,7 @@
     "./geometry": "./src/geometry.js",
     "./derived": "./src/derived.js",
     "./plates": "./src/plates.js",
+    "./hub": "./src/hub.js",
     "./interference": "./src/interference.js"
   },
   "files": [
@@ -21,7 +22,7 @@
   ],
   "scripts": {
     "verify": "node scripts/verify.mjs",
-    "test": "node test/basic.test.mjs && node test/constraints.test.mjs && node test/derived.test.mjs && node test/plates.test.mjs",
+    "test": "node test/basic.test.mjs && node test/constraints.test.mjs && node test/derived.test.mjs && node test/plates.test.mjs && node test/hub.test.mjs",
     "render": "node scripts/render.mjs",
     "demo": "python3 -m http.server 8080"
   },

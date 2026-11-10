@@ -49,6 +49,7 @@ render:
 	node scripts/render-plates.mjs 21/19 2 6
 	node scripts/socket-closeup.mjs 80/78 socket out/derived-socket.svg
 	node scripts/socket-closeup.mjs 20/19 root out/derived-pinion-root.svg
+	node scripts/render-hub.mjs
 
 demo:
 	python3 -m http.server $(PORT)
