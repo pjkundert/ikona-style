@@ -62,4 +62,10 @@ for (const N of [10, 20, 100]) { // rotor radius from the torque at fixed length
   const b = 0.5 * 7850 * V * rr * rr * (N / r) ** 2;
   assert.ok(Math.abs(b / hubSizing(L, { stackLength: 50 }, { Fpeak: F }).bSized - 1) < 1e-9);
 }
+// a flywheel adds b = J (N/r)^2: a 40 x 10 mm steel disc at 20.5:1 on a 37 mm drum is about 97 kg
+const F0 = hubSizing(L), F1 = hubSizing(L, { flywheelRadius: 40, flywheelThickness: 10 });
+const Jf = 0.5 * 7850 * Math.PI * 0.04 ** 4 * 0.01;
+assert.ok(Math.abs(F1.b.flywheel - Jf * (20.5 / 0.037) ** 2) < 1e-9 && F1.b.flywheel > 90 && F1.b.flywheel < 100 && F0.b.flywheel === 0);
+assert.ok(Math.abs(F1.bTotal - F0.bTotal - F1.b.flywheel) < 0.01 * F1.b.flywheel && F1.amplification > 50); // (the shaft grows a little)
+assert.ok(Math.abs(F1.Finertial - F1.bTotal * 9.81) < 1e-9);
 console.log('hub sizing ok');

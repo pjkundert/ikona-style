@@ -29,7 +29,8 @@ Table of Contents
 .. 3. Cranks
 4. Application: An Energy-Recovering Active Damper
 .. 1. The Rotor Sets the Inertance
-.. 2. A 3D Model
+.. 2. As an Inerter (J-Damper)
+.. 3. A 3D Model
 5. Using the Code
 
 
@@ -303,7 +304,35 @@ Table of Contents
   fail-safe case, and lets the machine be sized for the control forces.
 
 
-4.2 A 3D Model
+4.2 As an Inerter (J-Damper)
+────────────────────────────
+
+  Where inertance is wanted, the same hub is an /inerter/: a
+  two-terminal element whose force is proportional to the relative
+  acceleration of its ends, \(F=b\,a\) (a "J-damper" in racing
+  suspensions; also tuned inerter dampers for structures, and power
+  take-offs tuned to the sea in wave energy).  A flywheel of inertia
+  \(J\) on the high-speed shaft adds \(J(N/r)^2\):
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   pair, drum 37 mm  flywheel (steel)  \(b\)   moving parts  at 1 g          
+  ───────────────────────────────────────────────────────────────────────────
+   41/39, 20.5:1     none              2.4 kg  0.61 kg       23 N            
+   41/39, 20.5:1     80 × 10 mm        99 kg   1.0 kg        970 N, 36 N·m   
+   101/100, 101:1    60 × 10 mm        784 kg  0.87 kg       7.7 kN, 285 N·m 
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  The inertance makes the force; the machine only damps (recovering
+  energy) or tunes, so a small switched-reluctance machine suffices –
+  and, with no magnets, unexcited it adds neither drag nor cogging, so
+  the device falls back to a pure inerter.  The limits move to the
+  mechanism: the teeth and bands carry \(b\,a\) at the peak acceleration
+  (the 101:1 example's 285 N·m at 1 g is far beyond its 0.6 mm teeth);
+  backlash and friction distort an inerter, and the increaser's losses
+  appear as parasitic damping; the stroke is limited by the band wrap.
+
+
+4.3 A 3D Model
 ──────────────
 
   <./out/hub-cutaway.png>
@@ -318,10 +347,12 @@ Table of Contents
   machine, whose stator, windings and inverter are on the housing.  It
   animates a stem input, lights the phase being excited (generating
   while damping, motoring while pushing), and reports speeds, torques,
-  force capability and the inertance of each part.  Other tooth pairs
-  (20/19, 21/20, 101/100), two plates instead of three, and 6/4, 8/6 or
-  12/8 machines can be chosen.  `test/hub.test.mjs' checks the model's
-  plate poses against the tooth outlines, and the commutation.
+  force capability and the inertance of each part, as a shock absorber
+  or, with a flywheel, as an inerter.  `hub.html?embed' is a compact
+  view for embedding in another page.  Other tooth pairs (20/19, 21/20,
+  101/100), two plates instead of three, and 6/4, 8/6 or 12/8 machines
+  can be chosen.  `test/hub.test.mjs' checks the model's plate poses
+  against the tooth outlines, and the commutation.
 
   <./out/hub-bands.png>
 

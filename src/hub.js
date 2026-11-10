@@ -133,15 +133,20 @@ export function srPhase(rotor, dir, generating, Ns = 6, Nr = 4) {
 
 /**
  * Mass properties and drive sizing (SI).  sr: { rotorRadius, stackLength (mm), Ns, Nr, trv (N m / m^3, peak
- * torque per rotor volume) }; Fpeak (N), vmax (m/s), eta (gear x machine).  Inertances are the apparent
- * mass at the stem: b = J_highspeed (N/r)^2 + J_ring / r^2.
+ * torque per rotor volume), flywheelRadius, flywheelThickness (mm; 0 = none) }; Fpeak (N), vmax (m/s), eta
+ * (gear x machine), aRef (m/s^2, for the inertial force).  Inertances are the apparent mass at the stem:
+ * b = J_highspeed (N/r)^2 + J_ring / r^2.  As a shock absorber the machine must make Fpeak; as an inerter
+ * ("J-damper") the inertance makes the force b a, and the machine only damps or tunes.
  */
-export function hubSizing(L, { rotorRadius = 14, stackLength = 20, Ns = 6, Nr = 4, trv = 30e3 } = {}, { Fpeak = 2000, vmax = 2, eta = 0.9 } = {}) {
+export function hubSizing(L, { rotorRadius = 14, stackLength = 20, Ns = 6, Nr = 4, trv = 30e3, flywheelRadius = 0, flywheelThickness = 10 } = {},
+  { Fpeak = 2000, vmax = 2, eta = 0.9, aRef = 9.81 } = {}) {
   const mm = 1e-3, N = L.ratio, r = L.rDrum * mm, k = N / r;
   const disc = (rad, len) => ({ M: RHO_STEEL * Math.PI * (rad * mm) ** 2 * len * mm, J: 0.5 * RHO_STEEL * Math.PI * (rad * mm) ** 4 * len * mm });
   // rotor: salient outline less the shaft
   const ro = polygonMoments(srRotorOutline(rotorRadius, Ns, Nr)), sh = disc(L.shaftRadius, stackLength);
   const Jrotor = RHO_STEEL * stackLength * mm * Math.abs(ro.J) * mm ** 4 - sh.J;
+  const Mrotor = RHO_STEEL * stackLength * mm * ro.area * mm ** 2 - sh.M;
+  const fly = flywheelRadius > 0 ? disc(flywheelRadius, flywheelThickness) : { M: 0, J: 0 };
   // plates (translate on the orbit e) and the lobes of the shaft and cranks (spin about their own axes)
   const holesArea = Math.PI * (L.rBore ** 2 + L.cranks * L.rHole ** 2);
   const plateArea = polygonMoments(L.plateOutline).area - holesArea;
@@ -149,20 +154,27 @@ export function hubSizing(L, { rotorRadius = 14, stackLength = 20, Ns = 6, Nr = 
   const Mp = plateMass.reduce((s, x) => s + x, 0), Jorbit = Mp * (L.e * mm) ** 2;
   const lobe = (rl, w) => { const c = disc(rl, w); return c.J + c.M * (L.e * mm) ** 2; };
   const span = L.stack + 16;
-  const Jshaft = disc(L.shaftRadius, span + stackLength + 12).J + L.layers.reduce((s, l) => s + lobe(L.rShaftLobe, l.width), 0);
+  const shaftLen = span + stackLength + 12 + (flywheelRadius > 0 ? flywheelThickness + 4 : 0);
+  const Jshaft = disc(L.shaftRadius, shaftLen).J + L.layers.reduce((s, l) => s + lobe(L.rShaftLobe, l.width), 0);
   const Jcranks = L.cranks * (disc(L.journalRadius, span).J + L.layers.reduce((s, l) => s + lobe(L.rCrankLobe, l.width), 0));
+  const Mshafts = disc(L.shaftRadius, shaftLen).M + L.cranks * disc(L.journalRadius, span).M
+    + L.layers.reduce((s, l) => s + disc(L.rShaftLobe, l.width).M + L.cranks * disc(L.rCrankLobe, l.width).M, 0);
   const ringArea = Math.PI * L.rDrum ** 2 - polygonMoments(L.ringOutline).area, ringLen = L.stack + 2;
   const Jring = RHO_STEEL * ringLen * mm * (0.5 * Math.PI * (L.rDrum * mm) ** 4 - Math.abs(polygonMoments(L.ringOutline).J) * mm ** 4);
   const Vrotor = Math.PI * (rotorRadius * mm) ** 2 * stackLength * mm, Tcap = trv * Vrotor;
-  const b = { rotor: Jrotor * k * k, shaftCranks: (Jshaft + Jcranks) * k * k, plates: Jorbit * k * k, ring: Jring / (r * r) };
-  const omegaMax = k * vmax;
+  const b = { rotor: Jrotor * k * k, flywheel: fly.J * k * k, shaftCranks: (Jshaft + Jcranks) * k * k, plates: Jorbit * k * k, ring: Jring / (r * r) };
+  const bTotal = b.rotor + b.flywheel + b.shaftCranks + b.plates + b.ring, omegaMax = k * vmax;
+  const ringMass = RHO_STEEL * ringArea * mm ** 2 * ringLen * mm, movingMass = Mrotor + fly.M + Mshafts + Mp + ringMass;
   return {
     ratio: N, drumRadius: r,
     rpmPerMs: (k * 60) / TAU,                       // motor rpm per m/s of stem speed
     rpmMax: (omegaMax * 60) / TAU, tipSpeed: omegaMax * rotorRadius * mm,
     Treq: (Fpeak * r) / (N * eta), Tcap, Fcap: (Tcap * N * eta) / r,
-    Jrotor, Jshaft, Jcranks, Jorbit, Jring, plateMass, plateArea, ringMass: RHO_STEEL * ringArea * mm ** 2 * ringLen * mm,
-    b, bTotal: b.rotor + b.shaftCranks + b.plates + b.ring,
+    Jrotor, Jflywheel: fly.J, Jshaft, Jcranks, Jorbit, Jring, plateMass, plateArea, ringMass, Mrotor, Mflywheel: fly.M,
+    b, bTotal,
+    // as an inerter: the moving parts' mass, the amplification b / mass, the force and drum torque at aRef,
+    // and the kinetic energy stored at 1 m/s
+    movingMass, amplification: bTotal / movingMass, Finertial: bTotal * aRef, TdrumInertial: bTotal * aRef * r, energyAt1: bTotal / 2,
     // A rotor sized just to the peak torque (solid-cylinder J), of this length: independent of ratio and drum.
     bSized: (RHO_STEEL * Fpeak ** 2) / (2 * Math.PI * stackLength * mm * eta ** 2 * trv ** 2),
     rSized: Math.sqrt((Fpeak * r) / (N * eta) / (trv * Math.PI * stackLength * mm)) / mm, // its radius (mm)
