@@ -97,4 +97,4 @@ validated for load capacity or manufacture.
 
   GPL-3.0-or-later, or a commercial license from Dominion Research & Development Corp. (see
   =LICENSE=).  Engineering support for Ikona-style gear forms and servos:
-  https://dominionrnd.com/products/ikona-gears
+  https://dominionrnd.com/products/ikona-style
