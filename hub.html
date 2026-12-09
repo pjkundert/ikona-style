@@ -12,7 +12,7 @@
  p{margin:4px 0} .lead{color:var(--muted)} a{color:#2f5f9e}
  .row{display:grid;grid-template-columns:118px 1fr 58px;gap:6px;align-items:center;margin:3px 0}
  .row b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;font-size:12.5px}
- select,button{font:inherit;padding:2px 4px} .row select{width:100%;min-width:0} input[type=range]{width:100%}
+ select,button{font:inherit;padding:2px 4px} .row[hidden]{display:none} .row select{width:100%;min-width:0} input[type=range]{width:100%}
  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:12.5px}
  td{padding:1px 0;border-bottom:1px solid #ebe7de} td:last-child{text-align:right;white-space:nowrap}
  .warn{color:var(--warn);font-weight:600} .ok{color:var(--ok);font-weight:600}
@@ -38,14 +38,15 @@
  <h1>Damper hub <small>experimental 3D model</small></h1>
  <p class="lead">A suspension stem pulls two counter-wound steel bands on a drum.  The drum is the ring of an
  Ikona-style pair, run backwards as a ~20:1 speed increaser; its pinion plates do not rotate, but orbit on
- crankshafts journalled in the housing.  The central eccentric shaft carries the rotor of a switched-reluctance
- machine whose windings and inverter sit on the housing.  As a <b>shock absorber</b> the machine must make the
+ crankshafts journalled in the housing. Switched-reluctance machines can run on the central eccentric or on
+ individual crankshafts around a clear bore.  As a <b>shock absorber</b> the machine must make the
  force, which a small rotor cannot; as a <b>J-damper</b> (an inerter, with a flywheel) the geared inertance makes the
  force, and the machine only damps and recovers energy.  Teeth from the ikona-style library
  (<a href="./">demo</a>, <a href="https://github.com/pjkundert/ikona-style/blob/main/README-servo.org">README-servo</a>).
  Drag to orbit, scroll to zoom; hover for part names.</p>
 
  <h2>Gears</h2>
+ <div class="row"><label for="drive">Drive layout</label><select id="drive"><option value="central">central shaft</option><option value="cranks">crankshafts · through bore</option></select><b></b></div>
  <div class="row"><label for="preset">Ring / pinion</label><select id="preset"></select><b id="ratio"></b></div>
  <div class="row"><label for="plates">Plates</label><select id="plates"><option value="3">3: A-2B-A, 0/180/0°</option><option value="2">2: at 0/180°</option></select><b></b></div>
  <div class="row"><label for="cranks">Crankshafts</label><select id="cranks"><option>3</option><option>4</option><option>5</option><option>6</option></select><b></b></div>
@@ -60,8 +61,12 @@
 
  <h2>Role, machine and control</h2>
  <div class="row"><label for="role">Role</label><select id="role"><option value="shock">shock absorber</option><option value="inerter">J-damper (inerter)</option></select><b></b></div>
+ <div class="row"><label for="cmach">Crank motors</label><select id="cmach"><option value="all">all cranks</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select><b></b></div>
+ <div class="row"><label for="thru">Through-bore radius</label><input id="thru" type="range" min="3" max="8" step="0.5" value="6"><b></b></div>
+ <div class="row"><label for="clock">Motor clocking</label><select id="clock"><option value="stagger">staggered</option><option value="aligned">aligned</option></select><b></b></div>
+ <div class="row"><label for="crr">Crank rotor radius</label><input id="crr" type="range" min="3.2" max="10" step="0.1" value="4.5"><b></b></div>
  <div class="row"><label for="fly">Flywheel radius</label><input id="fly" type="range" min="0" max="60" step="2" value="0"><b></b></div>
- <div class="row"><label for="poles">Stator / rotor</label><select id="poles"><option value="6/4">6/4 (3 phase)</option><option value="8/6">8/6 (4 phase)</option><option value="12/8">12/8 (3 phase)</option></select><b></b></div>
+ <div class="row"><label for="poles">Stator / rotor</label><select id="poles"><option value="6/4">6/4 (3 phase)</option><option value="8/6">8/6 (4 phase)</option><option value="12/8">12/8 (3 phase)</option><option value="4/4">4/4 (1 phase)</option></select><b></b></div>
  <div class="row"><label for="rr">Rotor radius</label><input id="rr" type="range" min="6" max="40" step="1" value="14"><b></b></div>
  <div class="row"><label for="len">Stack length</label><input id="len" type="range" min="8" max="200" step="2" value="20"><b></b></div>
  <div class="row"><label for="trv">Torque/volume</label><input id="trv" type="range" min="5" max="80" step="1" value="30"><b></b></div>
@@ -86,14 +91,16 @@
  thousands of times the mass of the moving parts.  The inertial force b·a then passes through the teeth and bands
  (size them for the peak acceleration), backlash and friction distort it, and the machine only damps or tunes.  With no
  magnets, an unexcited SR machine adds neither drag nor cogging: the device falls back to a pure inerter.  Steel
- throughout; bearings, bands and stem not counted.  Not a validated design.</p>
+ throughout; bearings, bands and stem not counted. In crankshaft mode the motor cans are fit to one axial plane.
+ Torque coverage and ripple use a normalized pole-overlap model. The TRV estimate is an upper bound and excludes
+ current, thermal and inverter limits.</p>
 </aside>
 </div>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { HUB_PRESETS, hubLayout, hubPose, plateShape, srPhase, srPhases, srArcs, srRotorOutline, srStatorBore, hubSizing } from './src/hub.js';
+import { HUB_PRESETS, hubLayout, hubPose, plateShape, crankDrive, crankCommutation, crankTorqueSummary, srPhase, srPhases, srArcs, srRotorOutline, srStatorBore, hubSizing } from './src/hub.js';
 
 const TAU = 2 * Math.PI, $ = (id) => document.getElementById(id), STROKE = 60;
 const PHASE_COLORS = [0xe4572e, 0x2e9e5b, 0x2f6fdf, 0xc79a00];
@@ -103,26 +110,44 @@ if (q.has('figure')) { $('panel').style.display = 'none'; $('app').style.gridTem
 // ---------- controls ----------
 for (const k of Object.keys(HUB_PRESETS)) $('preset').add(new Option(k, k));
 const P = {};
-const keys = ['preset', 'plates', 'cranks', 'input', 'amp', 'freq', 'manual', 'slow', 'role', 'fly', 'poles', 'rr', 'len', 'trv', 'F', 'c', 'mode', 'housing'];
+const keys = ['preset', 'plates', 'cranks', 'input', 'amp', 'freq', 'manual', 'slow', 'role', 'drive', 'cmach', 'clock', 'thru', 'crr', 'fly', 'poles', 'rr', 'len', 'trv', 'F', 'c', 'mode', 'housing'];
 for (const k of keys) if (q.has(k)) $(k).value = q.get(k);
+if (!q.has('drive') && q.has('cmach')) $('drive').value = 'cranks';
 if (!q.has('cranks')) $('cranks').value = HUB_PRESETS[$('preset').value].cranks;
-const units = { amp: 'mm', freq: 'Hz', manual: 'mm', fly: 'mm', rr: 'mm', len: 'mm', trv: 'kN·m/m³', F: 'N', c: 'N·s/m' };
+const units = { amp: 'mm', freq: 'Hz', manual: 'mm', fly: 'mm', thru: 'mm', crr: 'mm', rr: 'mm', len: 'mm', trv: 'kN·m/m³', F: 'N', c: 'N·s/m' };
 const FLY_T = 10; // flywheel thickness, mm
+let fullLink;
 function readControls() {
   for (const k of keys) {
     const el = $(k), b = el.parentElement.querySelector('b'); P[k] = el.type === 'range' ? Number(el.value) : el.value;
     if (units[k] && b) b.textContent = k === 'fly' && !P[k] ? 'none' : `${el.value} ${units[k]}`;
   }
   P.plates = Number(P.plates); P.cranks = Number(P.cranks); P.slow = Number(P.slow);
+  const distributed = P.drive === 'cranks';
+  for (const id of ['cmach', 'clock', 'thru', 'crr']) $(id).parentElement.hidden = !distributed;
+  for (const id of ['fly', 'rr']) $(id).disabled = distributed;
+  for (const option of $('cmach').options) option.disabled = Number(option.value) > P.cranks;
+  if (Number(P.cmach) > P.cranks) P.cmach = $('cmach').value = 'all';
+  const singlePhase = $('poles').querySelector('[value="4/4"]');
+  singlePhase.disabled = !distributed;
+  if (!distributed && P.poles === '4/4') P.poles = $('poles').value = '6/4';
   [P.Ns, P.Nr] = P.poles.split('/').map(Number);
+  if (fullLink) {
+    const url = new URL(location.href);
+    url.searchParams.delete('embed');
+    url.searchParams.set('drive', P.drive);
+    fullLink.href = url.href;
+  }
 }
 if (q.has('embed')) { // ?embed: the 3D view with a compact control bar, for an iframe (no wheel zoom, so the page scrolls)
   document.body.classList.add('embed');
-  const bar = $('bar'), labels = { preset: 'Pair', plates: 'Plates', role: 'Role', fly: 'Flywheel', housing: 'Housing' };
+  const bar = $('bar'), labels = { drive: 'Drive', preset: 'Pair', plates: 'Plates', role: 'Role', fly: 'Flywheel', housing: 'Housing' };
   for (const [k, t] of Object.entries(labels)) { const el = $(k), l = document.createElement('label'); l.dataset.k = k; l.append(`${t} `, el); if (el.type === 'range') l.append(' ', document.createElement('b')); bar.append(l); }
-  const full = new URLSearchParams(location.search); full.delete('embed');
-  bar.append($('play'));
-  const fq = full.toString(); bar.insertAdjacentHTML('beforeend', `<a href="hub.html${fq ? '?' + fq : ''}" target="_blank" rel="noopener">Full model, sizing ↗</a>`);
+  fullLink = document.createElement('a');
+  fullLink.target = '_blank';
+  fullLink.rel = 'noopener';
+  fullLink.textContent = 'Full model, sizing ↗';
+  bar.append($('play'), fullLink);
 }
 readControls();
 
@@ -131,7 +156,14 @@ const view = $('view');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); }
 catch (e) { // no WebGL: show a still of the model instead of an empty box
-  view.insertAdjacentHTML('afterbegin', '<img src="out/hub-cutaway.png" alt="Cutaway of the damper hub" style="width:100%;height:100%;object-fit:contain">');
+  view.insertAdjacentHTML('afterbegin', '<img alt="Cutaway of the damper hub" style="width:100%;height:100%;object-fit:contain">');
+  const still = view.querySelector('img');
+  const showStill = () => {
+    readControls();
+    still.src = P.drive === 'cranks' ? 'out/hub-crank-drive.png' : 'out/hub-cutaway.png';
+  };
+  showStill();
+  $('drive').addEventListener('input', showStill);
   $('hud').textContent = 'WebGL is not available: a still of the model'; throw e;
 }
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -158,6 +190,8 @@ const M = {
   band: std(0x2a7a84, 0.85, 0.28), bar: std(0x343a42, 0.4, 0.5), rivet: std(0xc9ced3, 0.9, 0.25), flywheel: std(0x6b7078, 0.85, 0.3),
 };
 const coilMat = PHASE_COLORS.map((c) => std(0xb87333, 0.85, 0.35, 'housing', { emissive: c, emissiveIntensity: 0 }));
+const driveCoils = [];
+const isCoil = (m) => coilMat.includes(m) || driveCoils.includes(m);
 const ledMat = PHASE_COLORS.map((c) => std(0x333333, 0.1, 0.6, 'housing', { emissive: c, emissiveIntensity: 0 }));
 const CUT = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 0), new THREE.Plane(new THREE.Vector3(0, -1, 0), 0)]; // remove x<0, y>0
 
@@ -183,20 +217,71 @@ function setRibbon(g, pts, z0, z1) {
   g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
 }
 
+function winding(a, width, thickness, bore, yoke, z0, z1) {
+  const rect = (x, y) => v2([[-x, -y], [x, -y], [x, y], [-x, y]]);
+  const w = width / 2, h = (z1 - z0) / 2, depth = yoke - bore;
+  const s = new THREE.Shape(rect(w + thickness, h + thickness));
+  s.holes.push(new THREE.Path(rect(w, h)));
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.72 * depth, bevelEnabled: false });
+  const rad = new THREE.Vector3(Math.cos(a), Math.sin(a), 0), tan = new THREE.Vector3(-Math.sin(a), Math.cos(a), 0);
+  const origin = rad.clone().multiplyScalar(bore + 0.12 * depth + 0.6).setZ((z0 + z1) / 2);
+  return g.applyMatrix4(new THREE.Matrix4().makeBasis(tan, new THREE.Vector3(0, 0, 1), rad).setPosition(origin));
+}
+
+function buildCrankPods(L, cranks, housing, base, nph) {
+  const { machines, rotorRadius: rr, stackLength, Ns, Nr, canRadius } = L.drive;
+  const z0 = base + 4, z1 = z0 + stackLength, end = z1 + 4;
+  const bore = rr + 0.25, outer = canRadius - 0.8, yoke = outer - 0.85;
+  const { bs } = srArcs(Ns, Nr), width = 2 * bore * Math.sin(bs / 2);
+  const thickness = 0.2 * (bore + yoke) * Math.sin((TAU / Ns - bs) / 2);
+  const pods = machines.map(({ crank, clock }) => {
+    const fixed = new THREE.Group(), at = L.crankAt[crank], name = `Crank motor ${crank + 1}`;
+    fixed.position.set(...at, 0);
+    housing.add(fixed);
+    add(fixed, tube(outer + 0.025, canRadius, base, end), M.can, `${name}: can`);
+    add(fixed, extrude(shape(canRadius), end, end + 2.5), M.can, `${name}: end cover`);
+    add(fixed, extrude(shape(outer, [srStatorBore(bore, yoke, Ns, Nr)]), z0, z1), M.stator, `${name}: ${Ns}-pole stator`);
+    const materials = coilMat.slice(0, nph).map((m) => m.clone());
+    driveCoils.push(...materials);
+    for (let i = 0; i < Ns; i++) {
+      const phase = i % nph;
+      add(fixed, winding(TAU * i / Ns, width, thickness, bore, yoke, z0, z1), materials[phase], `${name}: phase ${'ABCD'[phase]} winding`);
+    }
+    const profile = shape(srRotorOutline(rr, Ns, Nr), [{ c: [0, 0], r: L.journalRadius }]);
+    const rotor = add(cranks[crank], extrude(profile, z0, z1), M.rotor, `${name}: rotor clocked ${fmt(clock * 180 / Math.PI, 1)}°`);
+    rotor.rotation.z = clock;
+    return materials;
+  });
+  return { pods, zC: pods.length ? end : base };
+}
+
 // ---------- build the hub ----------
 let root = null, H = null; // H: layout, sizing, parts to animate
 function build() {
   if (root) { scene.remove(root); root.traverse((o) => o.geometry && o.geometry.dispose()); }
+  for (const m of driveCoils.splice(0)) m.dispose();
   root = new THREE.Group(); scene.add(root);
-  const L = hubLayout({ ...HUB_PRESETS[P.preset], plates: P.plates, cranks: P.cranks });
+  const distributed = P.drive === 'cranks';
+  const L = hubLayout({ ...HUB_PRESETS[P.preset], plates: P.plates, cranks: P.cranks, ringRoot: distributed ? 38 : 32, thru: distributed ? P.thru : null });
+  if (distributed) {
+    const count = P.cmach === 'all' ? L.cranks : Math.min(Number(P.cmach), L.cranks);
+    const options = { count, stackLength: P.len, Ns: P.Ns, Nr: P.Nr, stagger: P.clock === 'stagger' };
+    const { maxRotorRadius } = crankDrive(L, options);
+    const rotorRadius = count ? Math.min(P.crr, Math.floor(10 * maxRotorRadius) / 10) : P.crr;
+    L.drive = crankDrive(L, { ...options, rotorRadius });
+    $('cmach').parentElement.querySelector('b').textContent = count;
+    $('crr').parentElement.querySelector('b').textContent = rotorRadius === P.crr ? `${rotorRadius} mm` : `${rotorRadius} mm (fit limit)`;
+  }
   const rD = L.rDrum, Rh = rD + 4, Wr = L.stack + 2, zr0 = -Wr / 2, zr1 = Wr / 2;
   const zA1 = zr0 - 1.5, zA0 = zA1 - 5, zB0 = zr1 + 1.5, zB1 = zB0 + 4;
   const housing = new THREE.Group(); root.add(housing);
 
   // housing: mounting end (with flange), motor end, shell with a window for the stem and bands
-  add(housing, extrude(shape(Rh), zA0, zA1), M.housing, 'Housing end plate (mounting side): crank and shaft bearings');
-  add(housing, extrude(shape(Rh + 9, [...Array(6).keys()].map((i) => ({ c: [(Rh + 5) * Math.cos((TAU * i) / 6 + 0.5), (Rh + 5) * Math.sin((TAU * i) / 6 + 0.5)], r: 1.7 }))), zA0 - 3, zA0), M.housing, 'Mounting flange (to the chassis or suspension arm)');
-  add(housing, extrude(shape(Rh), zB0, zB1), M.housing, 'Housing end plate (motor side): crank and shaft bearings');
+  const bore = distributed ? [{ c: [0, 0], r: L.thru }] : [];
+  const endHoles = distributed ? [...bore, ...L.crankAt.map((c) => ({ c, r: L.journalRadius + 1.63 }))] : [];
+  add(housing, extrude(shape(Rh, endHoles), zA0, zA1), M.housing, 'Housing end plate (mounting side): crank and shaft bearings');
+  add(housing, extrude(shape(Rh + 9, [...bore, ...[...Array(6).keys()].map((i) => ({ c: [(Rh + 5) * Math.cos((TAU * i) / 6 + 0.5), (Rh + 5) * Math.sin((TAU * i) / 6 + 0.5)], r: 1.7 }))]), zA0 - 3, zA0), M.housing, 'Mounting flange (to the chassis or suspension arm)');
+  add(housing, extrude(shape(Rh, endHoles), zB0, zB1), M.housing, 'Housing end plate (motor side): crank and shaft bearings');
   const wHalf = Math.acos((rD + 0.3) / Rh) + 0.08, sh = new THREE.Shape();
   sh.absarc(0, 0, Rh, wHalf, TAU - wHalf, false); sh.absarc(0, 0, Rh - 2, TAU - wHalf, wHalf, true); sh.closePath();
   add(housing, extrude(sh, zA1, zB0, 96), M.housing, 'Housing shell: open where the bands and stem pass');
@@ -218,7 +303,7 @@ function build() {
     const ps = plateShape(L, k), turned = Math.abs(l.beta) > 1e-9 ? `, teeth turned ${(l.beta * 180 / Math.PI).toFixed(1)}°` : '';
     add(g, extrude(shape(ps.outline, ps.holes), l.z0, l.z1, 48), l.name === 'B' || (P.plates === 2 && k === 1) ? M.plateB : M.plateA,
       `Pinion plate ${l.name} (${L.Z2} teeth, ${l.width.toFixed(1)} mm), orbit phase ${(l.alpha * 180 / Math.PI).toFixed(0)}°${turned}`);
-    add(g, tube(L.rShaftLobe + 0.05, L.rBore - 0.05, l.z0 + 0.2, l.z1 - 0.2), M.needle, 'Needle race: plate on the central eccentric');
+    if (!distributed) add(g, tube(L.rShaftLobe + 0.05, L.rBore - 0.05, l.z0 + 0.2, l.z1 - 0.2), M.needle, 'Needle race: plate on the central eccentric');
     for (const c of L.crankAt) add(g, tube(L.rCrankLobe + 0.05, L.rHole - 0.05, l.z0 + 0.2, l.z1 - 0.2), M.needle, 'Needle race: plate on a crank lobe', [c[0], c[1], 0]);
     return g;
   });
@@ -227,52 +312,57 @@ function build() {
   const lobePos = (l) => [-L.e * Math.sin(l.alpha), L.e * Math.cos(l.alpha)];
   const cranks = L.crankAt.map((c, j) => {
     const g = new THREE.Group(); g.position.set(c[0], c[1], 0); root.add(g);
-    add(g, cyl(L.journalRadius, zA0 + 0.5, zB1 - 0.5, 24), M.crank, `Crankshaft ${j + 1} of ${L.cranks}: journal`);
+    const powered = L.drive?.machines.some((machine) => machine.crank === j);
+    add(g, cyl(L.journalRadius, zA0 + 0.5, powered ? zB1 + P.len + 8 : zB1 - 0.5, 24), M.crank, `Crankshaft ${j + 1} of ${L.cranks}: journal`);
     for (const l of L.layers) add(g, cyl(L.rCrankLobe, l.z0 + 0.1, l.z1 - 0.1, 32), M.crank, `Crankshaft ${j + 1}: lobe for plate ${l.name} (e = ${L.e.toFixed(2)} mm)`, [...lobePos(l), 0]);
     for (const z of [[zA0 - 0.2, zA1 + 0.2], [zB0 - 0.2, zB1 + 0.2]]) add(housing, tube(L.journalRadius, L.journalRadius + 1.6, z[0], z[1], 24), M.bearing, 'Crank journal bearing', [c[0], c[1], 0]);
     return g;
   });
 
-  // SR machine: stator and windings in a can on the motor end; rotor on the central shaft
-  const rr = P.rr, Rsi = rr + 0.3, Rso = Math.max(1.9 * rr + 2, 18), Rm = Rso + 2.5;
-  const { bs } = srArcs(P.Ns, P.Nr), poleW = 2 * Rsi * Math.sin(bs / 2), ty = Math.max(2.5, 0.55 * poleW), Ry = Rso - ty;
-  const slotChord = 2 * ((Rsi + Ry) / 2) * Math.sin((TAU / P.Ns - bs) / 2), ct = Math.min(3, 0.42 * slotChord);
-  const Lm = P.len + 2 * ct + 7, zS0 = zB1 + ct + 3.5, zS1 = zS0 + P.len, zSe = zB1 + Lm;
-  const rF = P.fly, Rf = rF ? Math.max(Rm, rF + 2.5) : Rm, zC = rF ? zSe + FLY_T + 5 : zSe;
-  add(housing, tube(Rm - 2, Rm, zB1, zSe, 96), M.can, 'Motor can (part of the housing)');
-  if (rF) {
-    add(housing, tube(Rf - 2, Rf, zSe, zC, 96), M.can, 'Flywheel guard');
-    if (Rf > Rm) add(housing, tube(Rm - 2, Rf, zSe - 1, zSe, 96), M.can, 'Flywheel guard');
-  }
-  add(housing, extrude(shape(Rf), zC, zC + 2.5), M.can, 'End cover');
-  add(housing, extrude(shape(Rso, [srStatorBore(Rsi, Ry, P.Ns, P.Nr)]), zS0, zS1, 96), M.stator, `SR stator, ${P.Ns} poles (laminated steel)`);
-  const nph = srPhases(P.Ns, P.Nr), coils = [];
-  for (let i = 0; i < P.Ns; i++) { // a rectangular coil around each stator pole, wound radially
-    const a = (TAU * i) / P.Ns, lc = 0.72 * (Ry - Rsi), cs = new THREE.Shape(v2([[-poleW / 2 - ct, -P.len / 2 - ct], [poleW / 2 + ct, -P.len / 2 - ct], [poleW / 2 + ct, P.len / 2 + ct], [-poleW / 2 - ct, P.len / 2 + ct]]));
-    cs.holes.push(new THREE.Path(v2([[-poleW / 2, -P.len / 2], [poleW / 2, -P.len / 2], [poleW / 2, P.len / 2], [-poleW / 2, P.len / 2]])));
-    const g = new THREE.ExtrudeGeometry(cs, { depth: lc, bevelEnabled: false });
-    const rad = new THREE.Vector3(Math.cos(a), Math.sin(a), 0), tan = new THREE.Vector3(-Math.sin(a), Math.cos(a), 0), ax = new THREE.Vector3(0, 0, 1);
-    g.applyMatrix4(new THREE.Matrix4().makeBasis(tan, ax, rad).setPosition(rad.clone().multiplyScalar(Rsi + 0.6 + 0.12 * (Ry - Rsi)).add(new THREE.Vector3(0, 0, (zS0 + zS1) / 2))));
-    coils.push(add(housing, g, coilMat[i % nph], `Phase ${'ABCD'[i % nph]} winding (pole ${i + 1})`));
-  }
-  // inverter on the can: an asymmetric half-bridge per phase, DC-link capacitors, heat sink
-  const pz0 = zB1 + 2, pz1 = Math.min(zSe - 2, pz0 + 64), pw = Math.max(13, 0.62 * Rm);
-  add(housing, box(-pw, pw, Rm - 0.2, Rm + 1.4, pz0, pz1), M.pcb, `SR inverter: ${nph} asymmetric half-bridges, position sensing, CAN`);
-  add(housing, box(-pw * 0.55, pw * 0.55, Rm + 1.4, Rm + 4, pz0 + 2, pz1 - 12), M.sink, 'Power switches under the heat sink');
-  for (let f = 0; f < 7; f++) { const x = -pw * 0.5 + (f * pw) / 6; add(housing, box(x - 0.4, x + 0.4, Rm + 4, Rm + 10, pz0 + 2, pz1 - 12), M.sink, 'Heat sink'); }
-  for (const x of [-pw * 0.55, pw * 0.55]) { const g = new THREE.CylinderGeometry(3.6, 3.6, 10, 24); g.translate(x, Rm + 6.4, pz1 - 5.5); add(housing, g, M.cap, 'DC-link capacitor (regenerated energy to the vehicle bus)'); }
-  const leds = [...Array(nph).keys()].map((j) => add(housing, box(-pw + 2 + 4 * j, -pw + 5 + 4 * j, Rm + 1.4, Rm + 2.6, pz1 - 4, pz1 - 1.5), ledMat[j], `Phase ${'ABCD'[j]} excitation indicator`));
+  const nph = srPhases(P.Ns, P.Nr);
+  let shaft = null, coils = [], leds = [], Rm = Rh, zC = zB1;
+  let crankPods = [];
+  if (distributed) {
+    ({ pods: crankPods, zC } = buildCrankPods(L, cranks, housing, zB1, nph));
+  } else {
+    // Central SR machine, flywheel and inverter
+    const rr = P.rr, Rsi = rr + 0.3, Rso = Math.max(1.9 * rr + 2, 18);
+    Rm = Rso + 2.5;
+    const { bs } = srArcs(P.Ns, P.Nr), poleW = 2 * Rsi * Math.sin(bs / 2), ty = Math.max(2.5, 0.55 * poleW), Ry = Rso - ty;
+    const slotChord = 2 * ((Rsi + Ry) / 2) * Math.sin((TAU / P.Ns - bs) / 2), ct = Math.min(3, 0.42 * slotChord);
+    const Lm = P.len + 2 * ct + 7, zS0 = zB1 + ct + 3.5, zS1 = zS0 + P.len, zSe = zB1 + Lm;
+    const rF = P.fly, Rf = rF ? Math.max(Rm, rF + 2.5) : Rm;
+    zC = rF ? zSe + FLY_T + 5 : zSe;
+    add(housing, tube(Rm - 2, Rm, zB1, zSe, 96), M.can, 'Motor can (part of the housing)');
+    if (rF) {
+      add(housing, tube(Rf - 2, Rf, zSe, zC, 96), M.can, 'Flywheel guard');
+      if (Rf > Rm) add(housing, tube(Rm - 2, Rf, zSe - 1, zSe, 96), M.can, 'Flywheel guard');
+    }
+    add(housing, extrude(shape(Rf), zC, zC + 2.5), M.can, 'End cover');
+    add(housing, extrude(shape(Rso, [srStatorBore(Rsi, Ry, P.Ns, P.Nr)]), zS0, zS1, 96), M.stator, `SR stator, ${P.Ns} poles (laminated steel)`);
+    for (let i = 0; i < P.Ns; i++) { // a rectangular coil around each stator pole, wound radially
+      const g = winding(TAU * i / P.Ns, poleW, ct, Rsi, Ry, zS0, zS1);
+      coils.push(add(housing, g, coilMat[i % nph], `Phase ${'ABCD'[i % nph]} winding (pole ${i + 1})`));
+    }
+    // inverter on the can: an asymmetric half-bridge per phase, DC-link capacitors, heat sink
+    const pz0 = zB1 + 2, pz1 = Math.min(zSe - 2, pz0 + 64), pw = Math.max(13, 0.62 * Rm);
+    add(housing, box(-pw, pw, Rm - 0.2, Rm + 1.4, pz0, pz1), M.pcb, `SR inverter: ${nph} asymmetric half-bridges, position sensing, CAN`);
+    add(housing, box(-pw * 0.55, pw * 0.55, Rm + 1.4, Rm + 4, pz0 + 2, pz1 - 12), M.sink, 'Power switches under the heat sink');
+    for (let f = 0; f < 7; f++) { const x = -pw * 0.5 + (f * pw) / 6; add(housing, box(x - 0.4, x + 0.4, Rm + 4, Rm + 10, pz0 + 2, pz1 - 12), M.sink, 'Heat sink'); }
+    for (const x of [-pw * 0.55, pw * 0.55]) { const g = new THREE.CylinderGeometry(3.6, 3.6, 10, 24); g.translate(x, Rm + 6.4, pz1 - 5.5); add(housing, g, M.cap, 'DC-link capacitor (regenerated energy to the vehicle bus)'); }
+    leds = [...Array(nph).keys()].map((j) => add(housing, box(-pw + 2 + 4 * j, -pw + 5 + 4 * j, Rm + 1.4, Rm + 2.6, pz1 - 4, pz1 - 1.5), ledMat[j], `Phase ${'ABCD'[j]} excitation indicator`));
 
-  // central eccentric shaft: one lobe per plate, the SR rotor, an encoder
-  const shaft = new THREE.Group(); root.add(shaft);
-  add(shaft, cyl(L.shaftRadius, zA0 - 6, zC + 1.5, 32), M.shaft, `High-speed shaft: ${L.ratio}× the drum speed`);
-  for (const l of L.layers) add(shaft, cyl(L.rShaftLobe, l.z0 + 0.1, l.z1 - 0.1, 48), M.shaft, `Central eccentric lobe for plate ${l.name}`, [...lobePos(l), 0]);
-  add(shaft, extrude(shape(srRotorOutline(rr, P.Ns, P.Nr), [{ c: [0, 0], r: L.shaftRadius }]), zS0, zS1, 48), M.rotor, `SR rotor, ${P.Nr} poles: laminated steel, no windings or magnets (r = ${rr} mm)`);
-  if (rF) add(shaft, extrude(shape(rF, [{ c: [0, 0], r: L.shaftRadius }, ...[...Array(6).keys()].map((i) => ({ c: [0.62 * rF * Math.cos((TAU * i) / 6), 0.62 * rF * Math.sin((TAU * i) / 6)], r: 0.13 * rF }))]), zSe + 2, zSe + 2 + FLY_T, 96),
-    M.flywheel, `Flywheel, ${rF * 2} × ${FLY_T} mm steel: inertance b = J (N/r)² at the stem`);
-  const enc = shape(Math.min(10, Rm - 4), [...Array(24).keys()].map((i) => { const a = (TAU * i) / 24, r = Math.min(10, Rm - 4) - 1.8; return { c: [r * Math.cos(a), r * Math.sin(a)], r: 0.7 }; }));
-  add(shaft, extrude(enc, zC - 2.2, zC - 1.4, 48), M.encoder, 'Encoder disc: rotor position for commutation');
-  for (const z of [[zA0 - 0.2, zA1 + 0.2], [zB0 - 0.2, zB1 + 0.2]]) add(housing, tube(L.shaftRadius, L.shaftRadius + 2.4, z[0], z[1], 32), M.bearing, 'Shaft bearing');
+    // central eccentric shaft: one lobe per plate, the SR rotor, an encoder
+    shaft = new THREE.Group(); root.add(shaft);
+    add(shaft, cyl(L.shaftRadius, zA0 - 6, zC + 1.5, 32), M.shaft, `High-speed shaft: ${L.ratio}× the drum speed`);
+    for (const l of L.layers) add(shaft, cyl(L.rShaftLobe, l.z0 + 0.1, l.z1 - 0.1, 48), M.shaft, `Central eccentric lobe for plate ${l.name}`, [...lobePos(l), 0]);
+    add(shaft, extrude(shape(srRotorOutline(rr, P.Ns, P.Nr), [{ c: [0, 0], r: L.shaftRadius }]), zS0, zS1, 48), M.rotor, `SR rotor, ${P.Nr} poles: laminated steel, no windings or magnets (r = ${rr} mm)`);
+    if (rF) add(shaft, extrude(shape(rF, [{ c: [0, 0], r: L.shaftRadius }, ...[...Array(6).keys()].map((i) => ({ c: [0.62 * rF * Math.cos((TAU * i) / 6), 0.62 * rF * Math.sin((TAU * i) / 6)], r: 0.13 * rF }))]), zSe + 2, zSe + 2 + FLY_T, 96),
+      M.flywheel, `Flywheel, ${rF * 2} × ${FLY_T} mm steel: inertance b = J (N/r)² at the stem`);
+    const enc = shape(Math.min(10, Rm - 4), [...Array(24).keys()].map((i) => { const a = (TAU * i) / 24, r = Math.min(10, Rm - 4) - 1.8; return { c: [r * Math.cos(a), r * Math.sin(a)], r: 0.7 }; }));
+    add(shaft, extrude(enc, zC - 2.2, zC - 1.4, 48), M.encoder, 'Encoder disc: rotor position for commutation');
+    for (const z of [[zA0 - 0.2, zA1 + 0.2], [zB0 - 0.2, zB1 + 0.2]]) add(housing, tube(L.shaftRadius, L.shaftRadius + 2.4, z[0], z[1], 32), M.bearing, 'Shaft bearing');
+  }
 
   // bands, stem bar, guide rollers
   const rb = rD + 0.25, Yatt = STROKE + 14, xb0 = rD + 0.9, NA = 64;
@@ -292,18 +382,18 @@ function build() {
     for (const z of [[zA0, zA1], [zB0, zB1]]) add(housing, box(x - 9, x + 4, s > 0 ? Rh - 8 : y - 4, s > 0 ? y + 4 : -(Rh - 8), z[0], z[1]), M.bracket, 'Guide bracket');
   }
   // sizing
-  const S = sizing(L);
-  H = { L, S, ring, plates, cranks, shaft, bar, bands, coils, leds, nph, rb, Yatt, aU, aL, Rh, zA0, zC: zC + 2.5, Rm };
+  const S = sizing(L), torqueSummary = L.drive && crankTorqueSummary(L.drive);
+  H = { L, S, torqueSummary, crankPods, ring, plates, cranks, shaft, bar, bands, coils, leds, nph, rb, Yatt, aU, aL, Rh, zA0, zC: zC + 2.5, Rm };
   applyHousing(); writeStatic(); pose();
 }
 
 const sizing = (L) => hubSizing(L, { rotorRadius: P.rr, stackLength: P.len, Ns: P.Ns, Nr: P.Nr, trv: P.trv * 1e3, flywheelRadius: P.fly, flywheelThickness: FLY_T }, { Fpeak: P.F, vmax: 2 });
 function applyHousing() {
   const mode = P.housing;
-  for (const m of [...Object.values(M), ...coilMat, ...ledMat]) {
+  for (const m of [...Object.values(M), ...coilMat, ...ledMat, ...driveCoils]) {
     const t = m.userData.tag; if (!t) continue;
     m.clippingPlanes = mode === 'cutaway' ? CUT : null; m.clipIntersection = true;
-    const ghost = mode === 'ghost' && !coilMat.includes(m) && !ledMat.includes(m);
+    const ghost = mode === 'ghost' && !isCoil(m) && !ledMat.includes(m);
     m.transparent = ghost; m.opacity = ghost ? 0.14 : 1; m.depthWrite = !ghost; m.needsUpdate = true;
   }
   root.traverse((o) => { if (o.isMesh && o.material.userData.tag === 'housing') o.visible = mode !== 'hidden'; });
@@ -327,7 +417,7 @@ function pose() {
   ring.rotation.z = drum;
   p.plates.forEach((pl, k) => plates[k].position.set(pl.x, pl.y, 0));
   for (const c of cranks) c.rotation.z = p.eccentric;
-  shaft.rotation.z = p.eccentric;
+  if (shaft) shaft.rotation.z = p.eccentric;
   bar.position.y = s;
   for (const b of bands) { // wrapped arc from the anchor to the tangent point (angle 0), then straight to the stem clamp
     const a0 = (b.w === 'U' ? aU : aL) + drum, pts = [];
@@ -336,9 +426,14 @@ function pose() {
     setRibbon(b.g, pts, b.z0 + 0.15, b.z1 - 0.15);
   }
   // machine: excite the phase that makes the commanded torque, given the direction of rotation
-  const dir = Math.abs(v) < 1e-6 ? 0 : Math.sign(v), ph = srPhase(p.eccentric, dir, P.mode === 'gen', P.Ns, P.Nr);
+  const dir = Math.abs(v) < 1e-6 ? 0 : Math.sign(v), generating = P.mode === 'gen';
+  const ph = L.drive ? -1 : srPhase(p.eccentric, dir, generating, P.Ns, P.Nr);
   H.coils.forEach((c, i) => { c.material.emissiveIntensity = i % H.nph === ph ? 1.5 : 0; });
   H.leds.forEach((l, j) => { l.material.emissiveIntensity = j === ph ? 2 : 0; });
+  live.crankPhases = L.drive ? crankCommutation(L.drive, p.eccentric, dir, generating) : [];
+  H.crankPods.forEach((materials, j) => materials.forEach((m, i) => {
+    m.emissiveIntensity = live.crankPhases[j].phase === i ? 1.5 : 0;
+  }));
   live.phase = ph; live.drum = drum; live.E = p.eccentric;
 }
 
@@ -352,13 +447,25 @@ function writeStatic() {
   $('gearnote').textContent = `${ident[0].toUpperCase()}${ident.slice(1)}; meshes ${lay.meshStagger.some((x) => x) ? 'staggered ½ tooth' : 'in step'}; ` +
     `module ${L.m.toFixed(2)} mm, e = ${L.e.toFixed(2)} mm.  Balance: ${lay.shakingForce < 1e-9 && lay.shakingCouple < 1e-9 ? 'force and couple cancel' : `force cancels, rocking couple remains`}.`;
   const short = S.Fcap < P.F, b = S.b, web = Math.min(L.webs.bore, L.webs.root, L.webs.between), J = P.role === 'inerter';
-  const g = 9.81, kg = (x) => `${fmt(x, x < 10 ? 2 : x < 100 ? 1 : 0)} kg`;
+  const kg = (x) => `${fmt(x, x < 10 ? 2 : x < 100 ? 1 : 0)} kg`;
   $('size').innerHTML = rowsHtml([
     ['Drum radius · ratio', `${fmt(L.rDrum)} mm · ${L.ratio}:1`],
     ['Motor speed per stem speed', `${fmt(S.rpmPerMs)} rpm per m/s`],
     ['At 2 m/s (pothole)', `${fmt(S.rpmMax)} rpm, rotor tip ${fmt(S.tipSpeed, 1)} m/s`],
-    ['Inertance: rotor', kg(b.rotor)],
-    ...(P.fly ? [['  flywheel', kg(b.flywheel)]] : []),
+    ...(L.drive ? [
+      ['Clear through bore', `Ø ${fmt(2 * L.thru, 1)} mm`],
+      ['Crank motors', `${L.drive.machines.length} · ${P.Ns}/${P.Nr} poles`],
+      ...(L.drive.machines.length ? [
+        ['Can clearance: bore / housing', `${fmt(L.drive.margins.bore, 1)} / ${fmt(L.drive.margins.housing, 1)} mm`],
+        ...(L.drive.machines.length > 1 ? [['Gap between cans', `${fmt(L.drive.margins.neighbors, 1)} mm`]] : []),
+        ['Torque coverage (+ / −)', H.torqueSummary.map(({ coverage }) => `${fmt(coverage * 100, 1)}%`).join(' / ')],
+        ['Torque ripple (+ / −)', H.torqueSummary.map(({ ripple }) => `${fmt(ripple * 100, 1)}%`).join(' / ')],
+        ['Tangential force per crank at TRV', `${fmt(S.lobeForceAtCapacity)} N`],
+      ] : []),
+      ['Journal reaction per crank at peak force', `≈ ${fmt(S.journalReaction)} N`],
+    ] : []),
+    [L.drive ? 'Inertance: crank rotors' : 'Inertance: rotor', kg(b.rotor + b.crankRotors)],
+    ...(S.b.flywheel ? [['  flywheel', kg(b.flywheel)]] : []),
     ['  shaft and cranks', kg(b.shaftCranks)],
     ['  plates (orbit)', kg(b.plates)],
     ['  ring / drum', kg(b.ring)],
@@ -375,18 +482,23 @@ function writeStatic() {
       [`Torque for ${fmt(P.F)} N`, `${fmt(S.Treq, 2)} N·m`],
       [`Rotor torque at ${P.trv} kN·m/m³`, `${fmt(S.Tcap, 2)} N·m`],
       ['Stem force capability', `${fmt(S.Fcap)} N`, short ? 'warn' : 'ok'],
-      [`Rotor sized to ${fmt(P.F)} N, ${P.len} mm long`, `r ${fmt(S.rSized, 0)} mm, b ≈ ${fmt(S.bSized, 1)} kg`, S.bSized > 10 ? 'warn' : ''],
-      ['  length for b = 5 kg', S.L5 < 1 ? `${fmt(S.L5 * 1000, 0)} mm` : `${fmt(S.L5, 2)} m`],
+      ...(S.rSized === null ? [] : [[`Rotor sized to ${fmt(P.F)} N, ${P.len} mm long`, `r ${fmt(S.rSized, 0)} mm, b ≈ ${fmt(S.bSized, 1)} kg`, S.bSized > 10 ? 'warn' : ''],
+      ['  length for b = 5 kg', S.L5 < 1 ? `${fmt(S.L5 * 1000, 0)} mm` : `${fmt(S.L5, 2)} m`]]),
     ]),
     ['Rotor inertia', `${fmt(S.Jrotor * 1e7, 1)} g·cm²`],
     ['Plate masses', S.plateMass.map((m) => `${fmt(m * 1000)} g`).join(' / ')],
     ['Thinnest plate web', `${web.toFixed(1)} mm`, web < 2 ? 'warn' : ''],
   ]);
-  $('phases').innerHTML = [...Array(H.nph).keys()].map((j) => `<span id="ph${j}">phase ${'ABCD'[j]}</span>`).join('');
+  $('phases').innerHTML = L.drive
+    ? L.drive.machines.map(({ crank }, j) => `<span id="ph${j}">Crank ${crank + 1}</span>`).join('')
+    : Array.from({ length: H.nph }, (_, j) => `<span id="ph${j}">phase ${'ABCD'[j]}</span>`).join('');
 }
 function writeLive() {
   const { L, S } = H, v = live.v, r = L.rDrum / 1000, rpm = (v / r) * L.ratio * 60 / TAU, J = P.role === 'inerter';
-  const Fd = Math.min(P.c * Math.abs(v), S.Fcap), sat = P.c * Math.abs(v) > S.Fcap, Fi = S.bTotal * live.a; // machine force; inertial force
+  const cap = L.drive?.machines.length
+    ? S.Fcap * live.crankPhases.reduce((sum, p) => sum + p.torque, 0) / L.drive.machines.length
+    : S.Fcap;
+  const Fd = Math.min(P.c * Math.abs(v), cap), sat = P.c * Math.abs(v) > cap, Fi = S.bTotal * live.a; // machine force; inertial force
   const T = (Fd * r) / L.ratio, Pe = P.mode === 'gen' ? Fd * Math.abs(v) * 0.9 : -Fd * Math.abs(v) / 0.9;
   const machine = P.mode === 'gen' ? 'Damping force (machine)' : 'Pushing force (machine)';
   $('live').innerHTML = rowsHtml([
@@ -396,10 +508,17 @@ function writeLive() {
     ...(J ? [['Inertial force b·a', `${fmt(Fi, 0)} N`]] : []),
     [machine, `${fmt(Fd, 0)} N${sat ? ' (torque limit)' : ''}`, sat ? 'warn' : ''],
     ['Motor torque', `${fmt(T, 2)} N·m`],
-    ...(J ? [['Drum torque', `${fmt(Math.abs(Fi + Math.sign(v) * Fd) * r, 1)} N·m`], ['Kinetic energy ½bv²', `${fmt(0.5 * S.bTotal * v * v, 1)} J`]] : []),
+    ...(J ? [['Drum torque', `${fmt(Math.abs(Fi + (P.mode === 'gen' ? 1 : -1) * Math.sign(v) * Fd) * r, 1)} N·m`], ['Kinetic energy ½bv²', `${fmt(0.5 * S.bTotal * v * v, 1)} J`]] : []),
     [P.mode === 'gen' ? 'Recovered (η 0.9)' : 'Drawn (η 0.9)', `${fmt(Math.abs(Pe), 0)} W`],
   ]);
-  for (let j = 0; j < H.nph; j++) { const el = $(`ph${j}`); if (!el) continue; const on = j === live.phase; el.style.background = on ? `#${PHASE_COLORS[j].toString(16).padStart(6, '0')}` : '#ddd'; el.style.color = on ? '#fff' : '#555'; }
+  const count = L.drive ? L.drive.machines.length : H.nph;
+  for (let j = 0; j < count; j++) {
+    const el = $(`ph${j}`);
+    const phase = L.drive ? live.crankPhases[j].phase : j === live.phase ? j : -1;
+    el.style.background = phase >= 0 ? `#${PHASE_COLORS[phase].toString(16).padStart(6, '0')}` : '#ddd';
+    el.style.color = phase >= 0 ? '#fff' : '#555';
+    if (L.drive) el.textContent = `Crank ${L.drive.machines[j].crank + 1} · ${phase >= 0 ? 'ABCD'[phase] : 'off'}`;
+  }
   const slow = P.slow === 1 ? 'real time' : `slow motion ×1/${Math.round(1 / P.slow)}`;
   $('hud').textContent = `${slow} · motor ${fmt(Math.abs(rpm))} rpm (real) · ${playing ? 'playing' : 'paused'}`;
   $('mini').innerHTML = `${L.Z1}/${L.Z2}, ${L.ratio}:1 · b = ${fmt(S.bTotal, S.bTotal < 10 ? 1 : 0)} kg<br>` +
@@ -415,7 +534,7 @@ function resetView() { // ?cam=iso|bands|front|back|side|top, ?zoom=1.5
 }
 function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 new ResizeObserver(resize).observe(view);
-const rebuildKeys = new Set(['preset', 'plates', 'cranks', 'poles', 'rr', 'len', 'fly']);
+const rebuildKeys = new Set(['preset', 'plates', 'cranks', 'poles', 'rr', 'len', 'fly', 'drive', 'cmach', 'clock', 'thru', 'crr']);
 const resizeKeys = new Set(['trv', 'F']);
 for (const k of keys) $(k).addEventListener('input', () => {
   if (k === 'preset') $('cranks').value = HUB_PRESETS[$('preset').value].cranks;
@@ -423,7 +542,7 @@ for (const k of keys) $(k).addEventListener('input', () => {
   readControls();
   if (k === 'manual') { $('input').value = 'manual'; P.input = 'manual'; }
   if (P.input === 'manual' && !wasManual) { manualS = live.s; if (k !== 'manual') { $('manual').value = live.s; readControls(); } }
-  if (rebuildKeys.has(k)) build();
+  if (rebuildKeys.has(k)) { build(); if (k === 'drive') resetView(); }
   else if (resizeKeys.has(k)) { H.S = sizing(H.L); writeStatic(); }
   else if (k === 'housing') applyHousing(); else writeStatic();
 });
@@ -441,7 +560,7 @@ function hover() {
   const hit = ray.intersectObject(root, true).find((h) => {
     if (!h.object.visible || !h.object.userData.name) return false;
     const t = h.object.material.userData.tag;
-    if (t && P.housing === 'ghost' && !coilMat.includes(h.object.material)) return false;
+    if (t && P.housing === 'ghost' && !isCoil(h.object.material)) return false;
     if (t && P.housing === 'cutaway' && h.point.x < 0 && h.point.y > 0) return false;
     return true;
   });

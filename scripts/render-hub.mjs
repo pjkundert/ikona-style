@@ -1,6 +1,6 @@
 // Dev-only: screenshots of the 3D damper hub (hub.html) with headless Chrome and software WebGL.
 // Serves the repository on a local port (ES modules do not load from file://); three.js comes from its CDN.
-//   node scripts/render-hub.mjs                      -> out/hub-cutaway.png, out/hub-bands.png
+//   node scripts/render-hub.mjs                      -> the hub cutaway, band and crank-drive stills
 //   node scripts/render-hub.mjs name 'query' [W H]   -> out/name.png
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -22,6 +22,7 @@ const [, , name, query, W = '1600', H = '1000'] = process.argv;
 const shots = name ? [[name, query || '', W, H]] : [
   ['hub-cutaway', 'figure&paused&t=0.13&zoom=1.3', '1400', '1000'],
   ['hub-bands', 'figure&paused&t=0.13&cam=bands&zoom=1.45&housing=hidden', '1400', '1000'],
+  ['hub-crank-drive', 'figure&paused&t=0.13&drive=cranks&len=60&zoom=1.12', '1400', '1000'],
 ];
 mkdirSync('out', { recursive: true });
 try {

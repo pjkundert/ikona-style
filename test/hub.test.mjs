@@ -1,12 +1,15 @@
 // Damper hub (hub.js, hub.html): the world poses mesh, crank lobes sit in the plate holes, the SR
 // commutation partitions a rotor pole pitch, and the sizing scales as claimed.
 import assert from 'node:assert/strict';
-import { hubLayout, hubPose, plateShape, srPhase, srPhases, hubSizing, HUB_PRESETS, polygonMoments } from '../src/hub.js';
+import { hubLayout, hubPose, plateShape, srPhase, srPhases, hubSizing, HUB_PRESETS, polygonMoments,
+  crankDrive, crankCommutation, crankTorqueSummary } from '../src/hub.js';
+import { printableHub, PRINT_BEARINGS } from '../src/hub-print.js';
 const TAU = 2 * Math.PI;
 
 function radial(outline) { // star-shaped boundary radius by angle
   const p = outline.map(([x, y]) => [((Math.atan2(y, x) % TAU) + TAU) % TAU, Math.hypot(x, y)]).sort((a, b) => a[0] - b[0]);
-  return (t) => { t = ((t % TAU) + TAU) % TAU; let lo = 0, hi = p.length - 1; if (t <= p[0][0] || t >= p[hi][0]) return p[0][1];
+  p.push([p[0][0] + TAU, p[0][1]]);
+  return (t) => { t = ((t % TAU) + TAU) % TAU; let lo = 0, hi = p.length - 1; if (t < p[0][0]) t += TAU;
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; (p[mid][0] <= t ? (lo = mid) : (hi = mid)); }
     return p[lo][1] + ((t - p[lo][0]) / (p[hi][0] - p[lo][0] || 1)) * (p[hi][1] - p[lo][1]); };
 }
@@ -69,3 +72,63 @@ assert.ok(Math.abs(F1.b.flywheel - Jf * (20.5 / 0.037) ** 2) < 1e-9 && F1.b.flyw
 assert.ok(Math.abs(F1.bTotal - F0.bTotal - F1.b.flywheel) < 0.01 * F1.b.flywheel && F1.amplification > 50); // (the shaft grows a little)
 assert.ok(Math.abs(F1.Finertial - F1.bTotal * 9.81) < 1e-9);
 console.log('hub sizing ok');
+
+// 4. Through bore and drive fit, including the narrowest gearbox in the viewer.
+for (const preset of Object.values(HUB_PRESETS)) {
+  const open = hubLayout({ ...preset, cranks: 6, ringRoot: 38, thru: 8, crankMachines: {} });
+  assert.equal(open.rShaftLobe, 0);
+  assert.ok(Math.min(...Object.values(open.webs)) > 0.5);
+  assert.ok(Object.values(open.drive.margins).every((gap) => gap > 0.5));
+  assert.ok(crankDrive(open, { rotorRadius: 20 }).margins.neighbors < 0);
+  const central = hubLayout({ ...preset, cranks: 6, ringRoot: 38 });
+  assert.deepEqual(hubPose(open, 0.37), hubPose(central, 0.37));
+  assert.deepEqual(plateShape(open, 1).outline, plateShape(central, 1).outline);
+}
+const open = hubLayout({ ringRoot: 38, thru: 6, crankMachines: { count: 5 } });
+assert.deepEqual(crankDrive(open, { count: 3 }).machines.map(({ crank }) => crank), [0, 1, 3]);
+const driven = hubSizing(open), one = hubSizing({ ...open, drive: crankDrive(open, { count: 1 }) });
+assert.equal(driven.Jshaft, 0);
+assert.equal(driven.b.rotor, 0);
+assert.ok(Math.abs(driven.Tcap - 5 * one.Tcap) < 1e-12);
+assert.ok(Math.abs(driven.b.crankRotors - 5 * one.b.crankRotors) < 1e-12);
+assert.ok(Math.abs(driven.lobeForceAtCapacity - one.lobeForceAtCapacity) < 1e-12);
+assert.equal(hubSizing({ ...open, drive: crankDrive(open, { count: 0 }) }).Tcap, 0);
+for (const [Ns, Nr, count] of [[4, 4, 3], [6, 4, 5], [8, 6, 1], [12, 8, 5]]) {
+  const drive = crankDrive(open, { Ns, Nr, count });
+  for (let i = 0; i < 720; i++) for (const dir of [-1, 1]) {
+    const angle = TAU * i / (720 * Nr);
+    const motoring = crankCommutation(drive, angle, dir, false);
+    assert.ok(motoring.some(({ torque }) => torque > 1e-9), `${Ns}/${Nr} at ${angle}`);
+    assert.deepEqual(motoring, crankCommutation(drive, angle, -dir, true));
+  }
+  assert.ok(crankCommutation(drive, 0, 0, false).every(({ phase }) => phase === -1));
+}
+const staggered = crankTorqueSummary(open.drive);
+const aligned = crankTorqueSummary(crankDrive(open, { stagger: false }));
+for (let i = 0; i < 2; i++) {
+  assert.equal(staggered[i].coverage, 1);
+  assert.ok(staggered[i].ripple < aligned[i].ripple);
+}
+console.log('through bore, crank drive fit, sizing and four-quadrant commutation ok');
+
+// 5. Print profile clearance throughout two complete crank revolutions.
+for (const plates of [1, 2]) {
+  const print = printableHub({ plates }), { L, parts, gearPlates } = print, R = radial(L.ringOutline);
+  const cam = parts.find((p) => p.name === 'cam');
+  assert.ok(cam.outer - L.e - cam.holes[0].r > 0.8);
+  assert.equal(cam.height, PRINT_BEARINGS.plate.width);
+  assert.equal(print.journalZ, L.stack / 2 + print.endGap);
+  for (const [k, plate] of gearPlates.entries()) {
+    assert.equal(plate.holes[0].r, L.thru + L.e + 0.5);
+    assert.equal(plate.holes.length, 1 + L.cranks);
+    for (let step = 0; step < 144; step++) {
+      const drum = 2 * TAU * step / (144 * L.ratio), { x, y } = hubPose(L, drum).plates[k];
+      const gap = Math.min(...plate.outer.map(([px, py]) => {
+        const u = px + x, v = py + y;
+        return R(Math.atan2(v, u) - drum) - Math.hypot(u, v);
+      }));
+      assert.ok(gap > 0.08 && gap < 0.3, `${plates} plates, layer ${k}: radial gap ${gap}`);
+    }
+  }
+}
+console.log('608/623 print layouts and sampled tooth clearance ok');

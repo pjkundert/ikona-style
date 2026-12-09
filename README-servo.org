@@ -136,6 +136,10 @@ active suspension damper.
    - Driving the cranks (one, or all from a sun gear, as in RV reducers) instead of a central
      eccentric frees the centre, leaving room for a hollow shaft.  The input force
      \(T_{out}/(N_{ratio}\,e)\) is then shared among the cranks.
+   - Every crank turns through the same angle in a fixed-pinion stage. With separate machines on
+     the crankshafts, stagger the rotor-to-stator angles to spread the available torque around
+     the revolution. Each motor contributes a tangential lobe force \(T_j/e\); the housing
+     journals also carry the ring reaction, with actual load sharing set by fit and compliance.
    - With \(M\) cranks, a central eccentric and many teeth in contact, the mechanism is redundant.
      Hole positions and lobe eccentricities need matching to a fraction of the backlash, or enough
      compliance (eg. in polymer plates) to share load.
@@ -257,6 +261,83 @@ active suspension damper.
    and the commutation.
 
    [[./out/hub-bands.png]]
+
+*** Through-bore crank drive
+
+    [[./out/hub-crank-drive.png]]
+
+    Set *Drive layout* to *crankshafts · through bore*, or open
+    [[https://pjkundert.github.io/ikona-style/hub.html?drive=cranks&len=60][the crank-driven model]]. The front and rear housing openings align with the swept pinion
+    bores. This layout uses a 38 mm ring-root radius to leave material around the crank bores,
+    and fits zero to six motors on one end of the housing. The rotor-radius readout shows the
+    effective radius if the can needs to shrink to clear its neighbours, the bore or the housing.
+    The centre-mounted flywheel is only available with the central drive.
+
+    Change *Motor clocking* to compare aligned and staggered rotor sets. The model estimates
+    signed torque from the derivative of a smoothed pole-overlap curve. It excites each motor's
+    strongest phase for the commanded torque sign. Reversing stem velocity and switching between
+    motoring and generating exercises all four quadrants. Torque coverage reports the fraction
+    of a sampled rotor pitch with available torque in each direction. Ripple is the normalized
+    peak-to-peak variation divided by the mean. At zero speed the animation leaves the coils
+    off. The model omits the electrical, magnetic saturation and thermal limits of a real drive.
+
+    With the 41/39 pair, a 12 mm clear bore and five staggered 6/4 machines of rotor radius
+    4.5 mm and stack length 60 mm, the model gives full sampled coverage and about 4% ripple.
+    Summing the per-rotor TRV estimates at 30 kN·m/m³ gives a 0.57 N·m upper bound
+    (246 N at the stem). The rotors add about 0.16 kg of inertance. At its individual TRV
+    estimate, each motor contributes about 46 N of tangential force across its crank's lobes.
+
+** Hand-driven 3D-print demonstrator
+
+   The 61/60 gear set has a 106 mm ring outside diameter, an 18 mm clear bore and a 1.51 mm
+   eccentric throw. Each of its four crankshafts uses separately printed cams on an M3 screw.
+   The cams run inside 608 skate bearings in the pinion plates. The end plates support the shafts
+   on 623 bearings, and three printed guides center and retain the ring. The parts print flat
+   with their holes vertical. The dual stack has a tooth-clocked second pinion and opposite cam
+   throws.
+
+   #+begin_src sh
+   node scripts/export-hub.mjs 1 out/print-single
+   node scripts/export-hub.mjs 2 out/print-dual
+   openscad -o out/print-single/ring.stl out/print-single/ring.scad
+   #+end_src
+
+   Open =assembly.scad= in OpenSCAD to inspect the stack or animate it with =View → Animate=.
+   Export the individual part files as STL, keeping =parts.scad= alongside them. Print at 100%
+   scale. The exporter takes =--seat=, =--cam= and =--relief= in mm, all radial. The defaults are
+   0.05 mm added to bearing seats, 0.05 mm removed from the cam OD radius, and 0.18 mm removed
+   from the pinion tooth profile radius. Check a cam and a bearing seat against your printer's
+   tolerances before printing the set.
+
+   | Quantity | Part or hardware                            | Single       | Dual         |
+   |----------+---------------------------------------------+--------------+--------------|
+   |          | Pinion plates                               | A            | A and B      |
+   |        1 | Ring                                        | single width | dual width   |
+   |        2 | End plate                                   | same file    | same file    |
+   |        3 | Ring guide                                  | single width | dual width   |
+   |          | 608 bearings, 8 × 22 × 7 mm, and printed cams | 4 each       | 8 each       |
+   |        8 | 623 bearings, 3 × 10 × 4 mm                  |              |              |
+   |   8 each | Inner and outer shaft spacers               |              |              |
+   |          | Middle shaft spacers                        |              | 4            |
+   |        4 | M3 crank screws and locknuts                | M3 × 30 mm   | M3 × 40 mm   |
+   |        6 | M4 guide screws, washers and nuts           | M4 × 25 mm   | M4 × 35 mm   |
+
+   1. Fit the 623s flush in the end plates and the 608s flush in the pinions. The cams should
+      slip into the 608 inner races. Keep each narrow printed shaft spacer seated against its
+      inner race. If any race is loose in its printed seat, adjust the seat fit before assembly.
+   2. Start the four M3 screws through the lower end plate. On each shaft, stack an inner
+      spacer, the first cam, and, for the dual version, a middle spacer and the second cam.
+      Point all first cam throws the same way. Their centers are displaced away from their
+      screw holes. Point all second cam throws 180° from the first. Fit pinion A on the
+      first set and pinion B on the second.
+   3. Put the ring around the pinion stack and turn it until the teeth seat. Install the
+      three guides and the top end plate. Each shaft has an inner spacer at both ends of the
+      stack and an outer spacer between each external fastener face and the 623 inner race.
+   4. Snug the M3 locknuts evenly while keeping all throws aligned. The axial clamp holds
+      the cams in phase through the printed spacers. The six M4 screws secure both end plates
+      to the guides. Turn the exposed edge of the ring by hand or turn a crank screw head
+      with a hand driver. If it binds, check the clocking, bearing seats and printed tooth
+      clearance before applying more torque. This is a hand-operated kinematics demonstrator.
 
 * Using the Code
 

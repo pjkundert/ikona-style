@@ -56,31 +56,36 @@ const rot = ([x, y], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) +
  * ring root radius in modules); the drum is the ring's outside, drumWall beyond its roots.
  */
 export function hubLayout({ ringTeeth = 41, pinionTeeth = 39, plates = 3, cranks = 5, ringRoot = 32, drumWall = 5,
-  stack = 18, plateGap = 0.6, shaftRadius = 3, journalRadius = 2, tol = 0.004 } = {}) {
+  stack = 18, plateGap = 0.6, shaftRadius = 3, journalRadius = 2, tol = 0.004, thru = null,
+  plateBearingRadius = null, crankMachines = null } = {}) {
+  if (thru !== null && (!(thru > 0) || cranks < 3)) throw new RangeError('A through bore needs a positive radius and at least three cranks');
+  if (crankMachines && thru === null) throw new RangeError('Crank machines require the through-bore layout');
   const g = computeDerivedPair({ ringTeeth, pinionTeeth, samples: 120, toothSamples: 24 });
   const Z1 = g.Z1, Z2 = g.Z2, d = Z1 - Z2, m = ringRoot / g.ring.rootRadius, e = g.e * m;
   const lay = plates === 3
     ? plateLayout({ ringTeeth, pinionTeeth, plates: 2, cranks, phase: [0, 1, 0], widths: [1, 2, 1] })
-    : plateLayout({ ringTeeth, pinionTeeth, plates: 2, cranks });
+    : plateLayout({ ringTeeth, pinionTeeth, plates, cranks });
   const wsum = lay.widths.reduce((s, w) => s + w, 0), unit = (stack - plateGap * (lay.widths.length - 1)) / wsum;
   let z = -stack / 2;
   const layers = lay.widths.map((w, i) => {
     const z0 = z; z += w * unit + plateGap;
     return { alpha: (lay.phaseDeg[i] * Math.PI) / 180, beta: lay.beta[i], width: w * unit, z0, z1: z0 + w * unit, name: plates === 3 ? (w > 1 ? 'B' : 'A') : 'AB'[i] };
   });
-  const rShaftLobe = shaftRadius + e + 0.8, rBore = rShaftLobe + 1.2;          // eccentric lobe, needle race, plate bore
-  const rCrankLobe = journalRadius + e + 0.6, rHole = rCrankLobe + 1.0;         // one-piece crank: lobe encloses the journal
+  const rShaftLobe = thru === null ? shaftRadius + e + 0.8 : 0;
+  const rBore = thru === null ? rShaftLobe + 1.2 : thru + e + 0.5;             // swept bore, including radial running clearance
+  const rCrankLobe = journalRadius + e + 0.6, rHole = plateBearingRadius ?? rCrankLobe + 1.0;
   const rPlateRoot = g.pinion.rootRadius * m, rCrank = (rBore + rPlateRoot) / 2; // crank circle centred in the web
   const crankAt = [...Array(cranks).keys()].map((j) => rot([0, rCrank], (TAU * j) / cranks));
   const scale = (pts) => pts.map(([x, y]) => [x * m, y * m]);
-  return {
+  const L = {
     Z1, Z2, d, m, e, ratio: Z1 / d, plates, cranks, layout: lay, layers, stack,
     ringRoot, rDrum: ringRoot + drumWall, rRingTip: g.ring.tipRadius * m, rPlateRoot, rPlateTip: g.pinion.tipRadius * m,
-    shaftRadius, rShaftLobe, rBore, journalRadius, rCrankLobe, rHole, rCrank, crankAt,
+    thru, shaftRadius, rShaftLobe, rBore, journalRadius, rCrankLobe, rHole, rCrank, crankAt,
     webs: { bore: rCrank - rHole - rBore, root: rPlateRoot - rCrank - rHole, between: 2 * rCrank * Math.sin(Math.PI / cranks) - 2 * rHole },
     ringOutline: scale(simplify(g.ring.outline, tol)),     // ring tooth boundary, ring frame
     plateOutline: scale(simplify(g.pinion.outline, tol)),  // pinion tooth boundary, plate frame (teeth not yet turned by beta)
   };
+  return { ...L, drive: crankMachines ? crankDrive(L, crankMachines) : null };
 }
 
 /** Pose of every part for drum (ring) angle `drum` (rad). */
@@ -116,6 +121,62 @@ export function srStatorBore(rBore, rYoke, Ns, Nr) { return polarPoles(Ns, srArc
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 export const srPhases = (Ns, Nr) => Ns / gcd(Ns, Nr); // 6/4 and 12/8: 3 phases; 8/6: 4
 
+/** One motor on each selected shaft. Clocking is relative to the shaft, whose angle is shared by all cranks. */
+export function crankDrive(L, { count = L.cranks, rotorRadius = 4.5, stackLength = 60, Ns = 6, Nr = 4, stagger = true } = {}) {
+  if (!Number.isInteger(count) || count < 0 || count > L.cranks) throw new RangeError('Motor count must be between zero and the crank count');
+  const nph = srPhases(Ns, Nr), stroke = TAU / (nph * Nr);
+  const machines = Array.from({ length: count }, (_, j) => ({
+    crank: Math.floor(j * L.cranks / count), clock: stagger ? j * stroke / count : 0,
+  }));
+  const minSpacing = count > 1 ? 2 * L.rCrank * Math.sin(Math.PI * Math.floor(L.cranks / count) / L.cranks) : Infinity;
+  const canRadius = 1.5 * rotorRadius + 1.8;
+  const margins = {
+    neighbors: minSpacing - 2 * canRadius,
+    bore: L.rCrank - canRadius - L.thru,
+    housing: L.rDrum + 4 - L.rCrank - canRadius,
+  };
+  const maxCan = Math.min((minSpacing - 0.5) / 2, L.rCrank - L.thru - 0.5, L.rDrum + 4 - L.rCrank - 0.5);
+  return { machines, rotorRadius, stackLength, Ns, Nr, canRadius, margins, maxRotorRadius: (maxCan - 1.8) / 1.5 };
+}
+
+/** Signed, normalized dL/dθ for a single phase. Pole-arc overlap gives a trapezoid in L;
+ * the ramps approximate fringing at the ends of its sloped region. */
+export function srPhaseTorque(rotor, phase, Ns, Nr) {
+  const pitch = TAU / Nr, { bs, br } = srArcs(Ns, Nr);
+  const rel = rotor - TAU * phase / Ns;
+  const delta = rel - pitch * Math.round(rel / pitch);
+  const inner = Math.abs(bs - br) / 2, outer = (bs + br) / 2, fringe = 0.15 * (outer - inner);
+  const x = Math.max(0, Math.min(1, (Math.abs(delta) - inner) / fringe, (outer - Math.abs(delta)) / fringe));
+  return -Math.sign(delta) * x * x * (3 - 2 * x);
+}
+
+/** Select the phase with the greatest available torque in the commanded quadrant. */
+export function crankCommutation(drive, angle, dir, generating) {
+  const sign = generating ? -dir : dir;
+  return drive.machines.map(({ clock }) => {
+    let phase = -1, torque = 0;
+    for (let j = 0; j < srPhases(drive.Ns, drive.Nr); j++) {
+      const available = sign * srPhaseTorque(angle + clock, j, drive.Ns, drive.Nr);
+      if (available > torque) { phase = j; torque = available; }
+    }
+    return { phase, torque };
+  });
+}
+
+/** Sample one rotor pitch. Both torque signs represent all four speed/torque quadrants. */
+export function crankTorqueSummary(drive, samples = 720) {
+  return [1, -1].map((dir) => {
+    let min = Infinity, max = 0, sum = 0, covered = 0;
+    for (let i = 0; i < samples; i++) {
+      const torque = crankCommutation(drive, TAU * i / (samples * drive.Nr), dir, false)
+        .reduce((total, phase) => total + phase.torque, 0);
+      min = Math.min(min, torque); max = Math.max(max, torque); sum += torque;
+      if (torque > 1e-9) covered++;
+    }
+    return { coverage: covered / samples, min, max, ripple: sum ? (max - min) / (sum / samples) : null };
+  });
+}
+
 /**
  * Which phase (0..q-1; stator pole i is phase i mod q) to excite, or -1: motoring excites a phase while its inductance rises (rotor pole
  * approaching alignment), generating while it falls.  rotor: rotor angle (rad), dir: sign of its speed.
@@ -142,10 +203,13 @@ export function hubSizing(L, { rotorRadius = 14, stackLength = 20, Ns = 6, Nr = 
   { Fpeak = 2000, vmax = 2, eta = 0.9, aRef = 9.81 } = {}) {
   const mm = 1e-3, N = L.ratio, r = L.rDrum * mm, k = N / r;
   const disc = (rad, len) => ({ M: RHO_STEEL * Math.PI * (rad * mm) ** 2 * len * mm, J: 0.5 * RHO_STEEL * Math.PI * (rad * mm) ** 4 * len * mm });
+  const central = L.thru === null, count = central ? 1 : L.drive?.machines.length ?? 0;
+  if (L.drive) ({ rotorRadius, stackLength, Ns, Nr } = L.drive);
+  if (!central) flywheelRadius = 0;
   // rotor: salient outline less the shaft
-  const ro = polygonMoments(srRotorOutline(rotorRadius, Ns, Nr)), sh = disc(L.shaftRadius, stackLength);
-  const Jrotor = RHO_STEEL * stackLength * mm * Math.abs(ro.J) * mm ** 4 - sh.J;
-  const Mrotor = RHO_STEEL * stackLength * mm * ro.area * mm ** 2 - sh.M;
+  const ro = polygonMoments(srRotorOutline(rotorRadius, Ns, Nr)), sh = disc(central ? L.shaftRadius : L.journalRadius, stackLength);
+  const Jrotor = count * (RHO_STEEL * stackLength * mm * ro.J * mm ** 4 - sh.J);
+  const Mrotor = count * (RHO_STEEL * stackLength * mm * ro.area * mm ** 2 - sh.M);
   const fly = flywheelRadius > 0 ? disc(flywheelRadius, flywheelThickness) : { M: 0, J: 0 };
   // plates (translate on the orbit e) and the lobes of the shaft and cranks (spin about their own axes)
   const holesArea = Math.PI * (L.rBore ** 2 + L.cranks * L.rHole ** 2);
@@ -155,29 +219,34 @@ export function hubSizing(L, { rotorRadius = 14, stackLength = 20, Ns = 6, Nr = 
   const lobe = (rl, w) => { const c = disc(rl, w); return c.J + c.M * (L.e * mm) ** 2; };
   const span = L.stack + 16;
   const shaftLen = span + stackLength + 12 + (flywheelRadius > 0 ? flywheelThickness + 4 : 0);
-  const Jshaft = disc(L.shaftRadius, shaftLen).J + L.layers.reduce((s, l) => s + lobe(L.rShaftLobe, l.width), 0);
-  const Jcranks = L.cranks * (disc(L.journalRadius, span).J + L.layers.reduce((s, l) => s + lobe(L.rCrankLobe, l.width), 0));
-  const Mshafts = disc(L.shaftRadius, shaftLen).M + L.cranks * disc(L.journalRadius, span).M
+  const Jshaft = central ? disc(L.shaftRadius, shaftLen).J + L.layers.reduce((s, l) => s + lobe(L.rShaftLobe, l.width), 0) : 0;
+  const extensions = disc(L.journalRadius, central ? 0 : count * (stackLength + 9));
+  const Jcranks = L.cranks * (disc(L.journalRadius, span).J + L.layers.reduce((s, l) => s + lobe(L.rCrankLobe, l.width), 0)) + extensions.J;
+  const Mshafts = (central ? disc(L.shaftRadius, shaftLen).M : 0) + L.cranks * disc(L.journalRadius, span).M + extensions.M
     + L.layers.reduce((s, l) => s + disc(L.rShaftLobe, l.width).M + L.cranks * disc(L.rCrankLobe, l.width).M, 0);
   const ringArea = Math.PI * L.rDrum ** 2 - polygonMoments(L.ringOutline).area, ringLen = L.stack + 2;
   const Jring = RHO_STEEL * ringLen * mm * (0.5 * Math.PI * (L.rDrum * mm) ** 4 - Math.abs(polygonMoments(L.ringOutline).J) * mm ** 4);
-  const Vrotor = Math.PI * (rotorRadius * mm) ** 2 * stackLength * mm, Tcap = trv * Vrotor;
-  const b = { rotor: Jrotor * k * k, flywheel: fly.J * k * k, shaftCranks: (Jshaft + Jcranks) * k * k, plates: Jorbit * k * k, ring: Jring / (r * r) };
-  const bTotal = b.rotor + b.flywheel + b.shaftCranks + b.plates + b.ring, omegaMax = k * vmax;
+  const Vrotor = Math.PI * (rotorRadius * mm) ** 2 * stackLength * mm, Tcap = count * trv * Vrotor;
+  const Treq = Fpeak * r / (N * eta);
+  const b = { rotor: central ? Jrotor * k * k : 0, crankRotors: central ? 0 : Jrotor * k * k,
+    flywheel: fly.J * k * k, shaftCranks: (Jshaft + Jcranks) * k * k, plates: Jorbit * k * k, ring: Jring / (r * r) };
+  const bTotal = Object.values(b).reduce((sum, value) => sum + value, 0), omegaMax = k * vmax;
   const ringMass = RHO_STEEL * ringArea * mm ** 2 * ringLen * mm, movingMass = Mrotor + fly.M + Mshafts + Mp + ringMass;
   return {
     ratio: N, drumRadius: r,
     rpmPerMs: (k * 60) / TAU,                       // motor rpm per m/s of stem speed
-    rpmMax: (omegaMax * 60) / TAU, tipSpeed: omegaMax * rotorRadius * mm,
-    Treq: (Fpeak * r) / (N * eta), Tcap, Fcap: (Tcap * N * eta) / r,
+    rpmMax: (omegaMax * 60) / TAU, tipSpeed: count ? omegaMax * rotorRadius * mm : 0,
+    Treq, Tcap, Fcap: (Tcap * N * eta) / r,
+    lobeForceAtCapacity: count ? (Tcap / count) / (L.e * mm) : 0,
+    journalReaction: Fpeak * r * (L.Z2 / L.Z1) / (L.cranks * L.rCrank * mm),
     Jrotor, Jflywheel: fly.J, Jshaft, Jcranks, Jorbit, Jring, plateMass, plateArea, ringMass, Mrotor, Mflywheel: fly.M,
     b, bTotal,
     // as an inerter: the moving parts' mass, the amplification b / mass, the force and drum torque at aRef,
     // and the kinetic energy stored at 1 m/s
     movingMass, amplification: bTotal / movingMass, Finertial: bTotal * aRef, TdrumInertial: bTotal * aRef * r, energyAt1: bTotal / 2,
     // A rotor sized just to the peak torque (solid-cylinder J), of this length: independent of ratio and drum.
-    bSized: (RHO_STEEL * Fpeak ** 2) / (2 * Math.PI * stackLength * mm * eta ** 2 * trv ** 2),
-    rSized: Math.sqrt((Fpeak * r) / (N * eta) / (trv * Math.PI * stackLength * mm)) / mm, // its radius (mm)
-    L5: (RHO_STEEL * Fpeak ** 2) / (2 * Math.PI * 5 * eta ** 2 * trv ** 2),                  // its length (m) for b = 5 kg
+    bSized: count ? (RHO_STEEL * Fpeak ** 2) / (2 * Math.PI * count * stackLength * mm * eta ** 2 * trv ** 2) : null,
+    rSized: count ? Math.sqrt(Treq / (count * trv * Math.PI * stackLength * mm)) / mm : null, // radius per rotor (mm)
+    L5: count ? (RHO_STEEL * Fpeak ** 2) / (2 * Math.PI * 5 * count * eta ** 2 * trv ** 2) : null, // length per rotor (m)
   };
 }
