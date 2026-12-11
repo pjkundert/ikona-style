@@ -9,3 +9,5 @@ node_modules/
 *.toc
 _minted*/
 /_site/
+/out/print-single/
+/out/print-dual/

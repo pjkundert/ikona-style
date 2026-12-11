@@ -15,6 +15,7 @@ balanced servos are in README-servo.org.
 - Live demo: https://pjkundert.github.io/ikona-style/
 - Explainer (how the parameters constrain each other): https://pjkundert.github.io/ikona-style/explainer.html
 - Notes (PDF): [[https://pjkundert.github.io/ikona-style/docs/README-derivation.pdf][derivation]], [[https://pjkundert.github.io/ikona-style/docs/README-servo.pdf][servos]]
+- [[file:README-print-hub.org][3D-printed hub demonstrator]] with assembly views, hardware and print targets
 - Damper hub, 3D (experimental): https://pjkundert.github.io/ikona-style/hub.html
 
 [[./out/derived-20-19-0.png]]
@@ -94,7 +95,7 @@ validated for load capacity or manufacture.
   | =make data=    | outline continuity, root clearance, exact polygon overlap → =data/=        |
   | =make render=  | README figures → =out/=, incl. the 3D hub (headless Chrome; set =CHROME=)  |
   | =make demo=    | serve the demo at http://localhost:8080/                                   |
-  | =make docs=    | README-derivation and README-servo → =docs/*.pdf=, =docs/*.txt= (Emacs, LaTeX) |
+  | =make docs=    | Derivation, servo and print guides → =docs/*.pdf= and =docs/*.txt= (Emacs, LaTeX) |
   | =make nix-…=   | any target in the flake's devShell (=nix-docs= uses its Emacs + LaTeX shell) |
 
   The demo, explainer and hub are static (=index.html=, =explainer.html=, =hub.html= import

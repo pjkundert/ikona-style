@@ -4,15 +4,20 @@ SHELL		= /bin/bash
 #
 #     make nix-test          # default shell: Node + Python
 #     make nix-docs          # the `docs` shell (Emacs + LaTeX) is used for doc targets
+#     make nix-print-stl     # the `print` shell is used for print targets
 #     make TARGET=docs nix-verify
 #
 NIX_OPTS	?= # eg. -i (--ignore-environment, ie. a "pure" shell)
 PORT		?= 8080
+OPENSCAD	?= openscad
+PRINT_OUT	?= out
+# A headless Linux session needs an X server for OpenSCAD's PNG preview.
+OPENSCAD_PNG	?= $(if $(filter Linux,$(shell uname -s)),$(if $(DISPLAY),,xvfb-run -a ))"$(OPENSCAD)"
 
 # org-mode documents rendered to PDF and text (into docs/, via each #+EXPORT_FILE_NAME)
-DOCS		= README-derivation README-servo
+DOCS		= README-derivation README-servo README-print-hub
 
-.PHONY: all help test verify data render demo docs clean nix-% FORCE
+.PHONY: all help test verify data render demo docs print-scad print-stl print-render clean nix-% FORCE
 
 all:		test
 
@@ -21,6 +26,9 @@ help:
 	@echo "make verify     full-revolution interference / contact report -> out/verify.txt"
 	@echo "make data       regenerate data/*.json (continuity, wall clearance, exact overlap)"
 	@echo "make render     README figures -> out/*.png (headless Chrome: CHROME=...)"
+	@echo "make print-scad   editable single- and dual-plate kits -> $(PRINT_OUT)/print-{single,dual}/"
+	@echo "make print-stl    generate the kits and export the individual STLs"
+	@echo "make print-render render the assembly and part PNGs for README-print-hub.org"
 	@echo "make demo       serve the demo at http://localhost:$(PORT)/"
 	@echo "make docs       render $(DOCS:=.org) -> docs/*.{pdf,txt} (Emacs + LaTeX)"
 	@echo "make nix-<target>  run any target inside the flake's devShell"
@@ -54,6 +62,19 @@ render:
 demo:
 	python3 -m http.server $(PORT)
 
+print-scad:
+	node scripts/export-hub.mjs 1 "$(PRINT_OUT)/print-single"
+	node scripts/export-hub.mjs 2 "$(PRINT_OUT)/print-dual"
+
+print-stl:
+	OPENSCAD="$(OPENSCAD)" node scripts/export-hub.mjs 1 "$(PRINT_OUT)/print-single" --stl
+	OPENSCAD="$(OPENSCAD)" node scripts/export-hub.mjs 2 "$(PRINT_OUT)/print-dual" --stl
+
+print-render: print-scad
+	$(OPENSCAD_PNG) --autocenter --viewall --imgsize=1000,750 -o "$(PRINT_OUT)/print-hub-single.png" "$(PRINT_OUT)/print-single/assembly.scad"
+	$(OPENSCAD_PNG) --autocenter --viewall --imgsize=1000,850 -D 'explode=20' -o "$(PRINT_OUT)/print-hub-dual.png" "$(PRINT_OUT)/print-dual/assembly.scad"
+	$(OPENSCAD_PNG) --autocenter --viewall --imgsize=800,560 -o "$(PRINT_OUT)/print-hub-cam.png" "$(PRINT_OUT)/print-single/cam.scad"
+
 # Batch Emacs export of an org document to UTF-8 text and PDF (as in the alberta-buck documents).
 DOC_RENDER_EVAL	= (progn							\
 		    (require (quote ox-ascii)) (require (quote ox-latex))	\
@@ -75,6 +96,9 @@ clean:
 # `docs` shell (Emacs + LaTeX); others the default, unless TARGET=... names one.
 nix-doc%:
 	nix develop .#docs $(NIX_OPTS) --command $(MAKE) doc$*
+
+nix-print-%:
+	nix develop .#print $(NIX_OPTS) --command $(MAKE) print-$*
 
 nix-%:
 	@if [ -n "$(TARGET)" ]; then \

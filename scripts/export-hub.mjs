@@ -1,15 +1,16 @@
 // Generate editable OpenSCAD for a hand-driven demonstrator. No runtime dependencies.
 import { mkdir, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
 import { join } from 'node:path';
-import { parseArgs } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
 import { PRINT_BEARINGS, printableHub } from '../src/hub-print.js';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { seat: { type: 'string' }, cam: { type: 'string' }, relief: { type: 'string' } },
+  options: { seat: { type: 'string' }, cam: { type: 'string' }, relief: { type: 'string' }, stl: { type: 'boolean' } },
 });
 if (positionals.length !== 2) {
-  console.error('Usage: node scripts/export-hub.mjs 1|2 OUTPUT_DIR [--seat 0.05] [--cam 0.05] [--relief 0.18]');
+  console.error('Usage: node scripts/export-hub.mjs 1|2 OUTPUT_DIR [--stl] [--seat 0.05] [--cam 0.05] [--relief 0.18]');
   process.exit(2);
 }
 const [plateCount, out] = positionals;
@@ -38,29 +39,36 @@ const rotate = (a, child) => `rotate([0,0,${n(a)}]) ${child}`;
 const degrees = (a) => a * 180 / Math.PI;
 const color = (c, child) => `color(${JSON.stringify(c)}) ${child}`;
 const bearing = (b) => `bearing(${b.bore},${b.od},${b.width});`;
+const spread = (factor, child) => `translate([0,0,explode*(${factor})]) ${child}`;
 
 const assembly = [
-  color('DimGray', move(xyz(0, 0, -journalZ - journal.width), 'end_plate();')),
-  color('DimGray', move(xyz(0, 0, journalZ), 'end_plate();')),
+  spread(-2.2, color('DimGray', move(xyz(0, 0, -journalZ - journal.width), 'end_plate();'))),
+  spread(2.2, color('DimGray', move(xyz(0, 0, journalZ), 'end_plate();'))),
   ...guideAngles.map((a) => color('SlateGray', rotate(degrees(a), move(xyz(0, 0, -journalZ), 'ring_guide();')))),
   color('Teal', `rotate([0,0,angle/${L.ratio}]) ${move(xyz(0, 0, -parts[0].height / 2), 'ring();')}`),
 ];
 
 for (const [k, layer] of L.layers.entries()) {
+  const offset = plates === 1 ? 0 : k - 0.5;
   const phase = `angle+${n(degrees(layer.alpha))}`;
   const orbit = `[${n(-L.e)}*sin(${phase}),${n(L.e)}*cos(${phase}),${n(layer.z0)}]`;
-  assembly.push(`translate(${orbit}) {`, '  ' + color(k === 0 ? 'Orange' : 'RoyalBlue', moduleName(gearPlates[k].name) + '();'));
+  assembly.push(spread(offset, `translate(${orbit}) {`), '  ' + color(k === 0 ? 'Orange' : 'RoyalBlue', moduleName(gearPlates[k].name) + '();'));
   for (const [x, y] of L.crankAt) assembly.push('  ' + move(xyz(x, y, 0), bearing(plate)));
   assembly.push('}');
 }
 for (const [x, y] of L.crankAt) {
-  for (const z of [-journalZ - journal.width, journalZ]) assembly.push(move(xyz(x, y, z), bearing(journal)));
-  for (const z of [-journalZ, journalZ - endGap]) assembly.push(move(xyz(x, y, z), 'inner_spacer();'));
-  for (const z of [-journalZ - journal.width - 1, journalZ + journal.width]) assembly.push(move(xyz(x, y, z), 'outer_spacer();'));
-  if (plates === 2) assembly.push(move(xyz(x, y, L.layers[0].z1), 'middle_spacer();'));
-  for (const layer of L.layers) {
+  for (const side of [-1, 1]) {
+    const bottom = side < 0, face = side * journalZ;
     assembly.push(
-      move(xyz(x, y, layer.z0), `rotate([0,0,angle+${n(degrees(layer.alpha))}]) ${move(xyz(0, L.e, 0), color('Gold', 'cam();'))}`),
+      spread(side * 2.2, move(xyz(x, y, bottom ? face - journal.width : face), bearing(journal))),
+      spread(side * 1.4, move(xyz(x, y, bottom ? face : face - endGap), 'inner_spacer();')),
+      spread(side * 2.7, move(xyz(x, y, bottom ? face - journal.width - 1 : face + journal.width), 'outer_spacer();')),
+    );
+  }
+  if (plates === 2) assembly.push(move(xyz(x, y, L.layers[0].z1), 'middle_spacer();'));
+  for (const [k, layer] of L.layers.entries()) {
+    assembly.push(
+      spread(plates === 1 ? 0 : k - 0.5, move(xyz(x, y, layer.z0), `rotate([0,0,angle+${n(degrees(layer.alpha))}]) ${move(xyz(0, L.e, 0), color('Gold', 'cam();'))}`)),
     );
   }
 }
@@ -70,6 +78,7 @@ await writeFile(join(out, 'parts.scad'), header + library);
 await writeFile(join(out, 'assembly.scad'), `${header}use <parts.scad>
 // Adjust angle, or animate with View → Animate.
 angle = 360*$t;
+explode = 0;
 module bearing(bore, od, width) {
   color("Silver") linear_extrude(height=width) difference() { circle(d=od); circle(d=bore); }
 }
@@ -78,4 +87,17 @@ ${assembly.join('\n')}
 for (const { name } of parts) {
   await writeFile(join(out, name + '.scad'), `${header}use <parts.scad>\n${moduleName(name)}();\n`);
 }
-console.log(`${plates} pinion plate(s): ${L.Z1}/${L.Z2}, eccentricity ${n(L.e)} mm, radial tooth relief ${toothRelief} mm. Parts in ${out}`);
+if (values.stl) {
+  const openscad = process.env.OPENSCAD || 'openscad', run = promisify(execFile);
+  for (const { name } of parts) {
+    const stl = join(out, name + '.stl');
+    try {
+      await run(openscad, ['--export-format', 'binstl', '-o', stl, join(out, name + '.scad')]);
+    } catch (error) {
+      console.error(`Could not render ${stl}: ${error.stderr || error.message}`);
+      process.exitCode = 1;
+      break;
+    }
+  }
+}
+if (!process.exitCode) console.log(`${plates} pinion plate(s): ${L.Z1}/${L.Z2}, eccentricity ${n(L.e)} mm, radial tooth relief ${toothRelief} mm. Parts in ${out}`);

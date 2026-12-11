@@ -30,6 +30,13 @@
           inherit (pkgs.texlive) scheme-medium wrapfig capt-of ulem amsmath hyperref;
         };
         docInputs = [ pkgs.emacs-nox texEnv ];
+        # The Darwin package exposes the CLI inside its app bundle.
+        openscadCli = if pkgs.stdenv.isDarwin then pkgs.writeShellScriptBin "openscad" ''
+          exec ${pkgs.openscad}/Applications/OpenSCAD.app/Contents/MacOS/OpenSCAD "$@"
+        '' else pkgs.openscad;
+        # Xvfb supplies a display for OpenSCAD's PNG renderer on headless Linux.
+        printInputs = [ pkgs.nodejs_22 pkgs.gnumake pkgs.bash openscadCli ]
+          ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.xvfb-run ];
 
         shellHook = ''
           ${pkgs.lib.optionalString pkgs.stdenv.isLinux ''export CHROME="''${CHROME:-chromium}"''}
@@ -39,10 +46,12 @@
           command -v emacs >/dev/null && printf "  %-8s %s\n" emacs "$(emacs --version | head -1)"
           echo ""
           echo "  make test | make verify | make demo | make docs (make nix-docs)"
+          echo "  make nix-print-stl | make nix-print-render"
         '';
       in {
         # Default: Node + Python.  `docs`: adds Emacs and LaTeX (large); `make nix-docs` uses it.
         devShells.default = pkgs.mkShell { buildInputs = commonInputs; inherit shellHook; };
         devShells.docs = pkgs.mkShell { buildInputs = commonInputs ++ docInputs; inherit shellHook; };
+        devShells.print = pkgs.mkShell { buildInputs = printInputs; };
       });
 }
