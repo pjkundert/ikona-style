@@ -11,8 +11,7 @@ NIX_OPTS	?= # eg. -i (--ignore-environment, ie. a "pure" shell)
 PORT		?= 8080
 OPENSCAD	?= openscad
 PRINT_OUT	?= out
-# A headless Linux session needs an X server for OpenSCAD's PNG preview.
-OPENSCAD_PNG	?= $(if $(filter Linux,$(shell uname -s)),$(if $(DISPLAY),,xvfb-run -a ))"$(OPENSCAD)"
+PRINT_PAGE	= PAGE=hub-print.html node scripts/render-hub.mjs
 
 # org-mode documents rendered to PDF and text (into docs/, via each #+EXPORT_FILE_NAME)
 DOCS		= README-derivation README-servo README-print-hub
@@ -26,9 +25,9 @@ help:
 	@echo "make verify     full-revolution interference / contact report -> out/verify.txt"
 	@echo "make data       regenerate data/*.json (continuity, wall clearance, exact overlap)"
 	@echo "make render     README figures -> out/*.png (headless Chrome: CHROME=...)"
-	@echo "make print-scad   editable single- and dual-plate kits -> $(PRINT_OUT)/print-{single,dual}/"
-	@echo "make print-stl    generate the kits and export the individual STLs"
-	@echo "make print-render render the assembly and part PNGs for README-print-hub.org"
+	@echo "make print-scad   OpenSCAD single- and dual-plate kits and BOMs -> $(PRINT_OUT)/print-{single,dual}/"
+	@echo "make print-stl    the same, with an STL of each printed part (OpenSCAD)"
+	@echo "make print-render README-print-hub.org figures from hub-print.html -> out/print-hub-*.png (CHROME=...)"
 	@echo "make demo       serve the demo at http://localhost:$(PORT)/"
 	@echo "make docs       render $(DOCS:=.org) -> docs/*.{pdf,txt} (Emacs + LaTeX)"
 	@echo "make nix-<target>  run any target inside the flake's devShell"
@@ -70,10 +69,10 @@ print-stl:
 	OPENSCAD="$(OPENSCAD)" node scripts/export-hub.mjs 1 "$(PRINT_OUT)/print-single" --stl
 	OPENSCAD="$(OPENSCAD)" node scripts/export-hub.mjs 2 "$(PRINT_OUT)/print-dual" --stl
 
-print-render: print-scad
-	$(OPENSCAD_PNG) --autocenter --viewall --imgsize=1000,750 -o "$(PRINT_OUT)/print-hub-single.png" "$(PRINT_OUT)/print-single/assembly.scad"
-	$(OPENSCAD_PNG) --autocenter --viewall --imgsize=1000,850 -D 'explode=20' -o "$(PRINT_OUT)/print-hub-dual.png" "$(PRINT_OUT)/print-dual/assembly.scad"
-	$(OPENSCAD_PNG) --autocenter --viewall --imgsize=800,560 -o "$(PRINT_OUT)/print-hub-cam.png" "$(PRINT_OUT)/print-single/cam.scad"
+print-render:
+	$(PRINT_PAGE) print-hub-single 'figure&paused&t=7&explode=0&plates=1&zoom=0.95' 1300 950
+	$(PRINT_PAGE) print-hub-exploded 'figure&paused&t=7&explode=1&plates=2&zoom=1.05' 1000 1400
+	$(PRINT_PAGE) print-hub-section 'figure&paused&t=7&explode=0&plates=2&cut=quarter&zoom=1.2' 1300 1000
 
 # Batch Emacs export of an org document to UTF-8 text and PDF (as in the alberta-buck documents).
 DOC_RENDER_EVAL	= (progn							\

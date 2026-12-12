@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { hubLayout, hubPose, plateShape, srPhase, srPhases, hubSizing, HUB_PRESETS, polygonMoments,
   crankDrive, crankCommutation, crankTorqueSummary } from '../src/hub.js';
-import { printableHub, PRINT_BEARINGS } from '../src/hub-print.js';
+import { printableTray, trayPose, trayInterference, copyPlacement, offsetOutline, nearestOn } from '../src/hub-print.js';
 const TAU = 2 * Math.PI;
 
 function radial(outline) { // star-shaped boundary radius by angle
@@ -111,24 +111,68 @@ for (let i = 0; i < 2; i++) {
 }
 console.log('through bore, crank drive fit, sizing and four-quadrant commutation ok');
 
-// 5. Print profile clearance throughout two complete crank revolutions.
-for (const plates of [1, 2]) {
-  const print = printableHub({ plates }), { L, parts, gearPlates } = print, R = radial(L.ringOutline);
-  const cam = parts.find((p) => p.name === 'cam');
-  assert.ok(cam.outer - L.e - cam.holes[0].r > 0.8);
-  assert.equal(cam.height, PRINT_BEARINGS.plate.width);
-  assert.equal(print.journalZ, L.stack / 2 + print.endGap);
-  for (const [k, plate] of gearPlates.entries()) {
-    assert.equal(plate.holes[0].r, L.thru + L.e + 0.5);
-    assert.equal(plate.holes.length, 1 + L.cranks);
-    for (let step = 0; step < 144; step++) {
-      const drum = 2 * TAU * step / (144 * L.ratio), { x, y } = hubPose(L, drum).plates[k];
-      const gap = Math.min(...plate.outer.map(([px, py]) => {
-        const u = px + x, v = py + y;
-        return R(Math.atan2(v, u) - drum) - Math.hypot(u, v);
-      }));
-      assert.ok(gap > 0.08 && gap < 0.3, `${plates} plates, layer ${k}: radial gap ${gap}`);
+// 5. Printed teeth. The pinions' flanks are offset inward along their normals, so over a mesh period each plate
+// clears the ring by the tooth clearance, measured as the Euclidean distance both ways, and by no more.
+{
+  const circle = Array.from({ length: 360 }, (_, i) => [10 * Math.cos((TAU * i) / 360), 10 * Math.sin((TAU * i) / 360)]);
+  for (const [x, y] of offsetOutline(circle, -0.5)) assert.ok(Math.abs(Math.hypot(x, y) - 9.5) < 1e-3);
+  const square = [[0, 0], [4, 0], [4, 4], [0, 4]], near = nearestOn(square);
+  for (const [x, y, want] of [[2, 1, 1], [3.5, 2, 0.5], [6, 4, 2], [2, 2, 2]]) assert.ok(Math.abs(near(x, y, 9) - want) < 1e-12);
+}
+for (const [pair, plates] of [['61/60', 2], ['41/39', 1], ['31/30', 1]]) {
+  const T = printableTray({ pair, plates }), { L } = T, c = T.fit.toothClearance, toRing = nearestOn(L.ringOutline);
+  for (let k = 0; k < plates; k++) {
+    const outline = T.parts.find((p) => p.id === `plate-${L.layers[k].name.toLowerCase()}`).layers[0].outer;
+    for (let s = 0; s < 12; s++) {
+      const drum = (TAU / L.Z1) * (s / 12) + 0.01, { x, y } = hubPose(L, drum).plates[k], cs = Math.cos(-drum), sn = Math.sin(-drum);
+      const posed = outline.map(([px, py]) => { const u = px + x, v = py + y; return [u * cs - v * sn, u * sn + v * cs]; });
+      const toPinion = nearestOn(posed);
+      const gap = Math.min(...posed.map(([u, v]) => toRing(u, v, 1)), ...L.ringOutline.map(([u, v]) => toPinion(u, v, 1)));
+      assert.ok(gap > c - 0.015 && gap < c + 0.01, `${pair} plate ${L.layers[k].name}: clearance ${gap}`);
     }
   }
 }
-console.log('608/623 print layouts and sampled tooth clearance ok');
+console.log('printed teeth clear the ring by the tooth clearance ok');
+
+// 6. Tray demonstrator: each cam stays centred in its plate's bearing, the pins turn -Z1/d relative to the carrier,
+// every part has its own explode proportion, and parts that move relative to each other never overlap.
+for (const plates of [1, 2]) for (const web of [true, false]) {
+  const T = printableTray({ plates, web }), { L } = T, label = `${plates} plate(s), ${web ? 'web' : 'cantilevered'}`;
+  assert.ok(T.fit.ok, label);
+  assert.equal(new Set(T.parts.map((p) => p.rank)).size, T.parts.length, label);
+  assert.equal(T.parts.find((p) => p.id === 'tray').rank, 0);
+  assert.deepEqual(trayInterference(T), [], label);
+  for (const phi of [0, 0.3, 1.7, -2.2]) {
+    const pose = trayPose(L, phi);
+    assert.ok(Math.abs(pose.pin - phi + L.ratio * phi) < 1e-9);
+    for (const cam of T.parts.filter((p) => p.id.startsWith('cam-'))) for (const copy of cam.copies) {
+      const { o, a } = copyPlacement(L, pose, copy), seat = copyPlacement(L, pose, { frame: 'plate', k: cam.plate, at: L.crankAt[copy.j], rot: 0 }).o;
+      const throwAt = [o[0] - T.e * Math.sin(a), o[1] + T.e * Math.cos(a)];
+      assert.ok(Math.hypot(throwAt[0] - seat[0], throwAt[1] - seat[1]) < 1e-9, `${label}: ${cam.id} on pin ${copy.j}`);
+    }
+  }
+}
+console.log('tray demonstrator: cams follow the plates, pins at -Z1/d, no overlaps ok');
+
+// 7. Printing. On its bed face (print: 'up' as assembled, or 'flip'), each layer of a printed part sits within the
+// layer beneath it, or steps out by at most a 45° stair, so no part needs supports.
+for (const plates of [1, 2]) for (const web of [true, false]) {
+  const T = printableTray({ plates, web });
+  for (const part of T.parts.filter((p) => p.kind === 'printed')) {
+    assert.ok(['up', 'flip'].includes(part.print), part.id);
+    const zmax = Math.max(...part.layers.map((l) => l.z1)), flip = part.print === 'flip';
+    const layers = part.layers.map((l) => (flip ? { ...l, z0: zmax - l.z1, z1: zmax - l.z0 } : l)), bed = Math.min(...layers.map((l) => l.z0));
+    const circle = (s, inner) => (Array.isArray(s) ? { c: [0, 0], r: Math[inner ? 'min' : 'max'](...s.map(([x, y]) => Math.hypot(x, y))) } : s);
+    for (const l of layers) {
+      if (l.z0 <= bed + 1e-9) continue;
+      const up = circle(l.outer, false);
+      const held = layers.filter((m) => Math.abs(m.z1 - l.z0) < 1e-6).some((m) => {
+        if (m.outer === l.outer) return true;
+        const down = circle(m.outer, true);
+        return Math.hypot(up.c[0] - down.c[0], up.c[1] - down.c[1]) + up.r <= down.r + 0.6;
+      });
+      assert.ok(held, `${part.id} overhangs at z ${l.z0.toFixed(2)} printed ${part.print}`);
+    }
+  }
+}
+console.log('printed parts need no supports ok');

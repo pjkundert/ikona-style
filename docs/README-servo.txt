@@ -405,9 +405,13 @@ Table of Contents
 4.4 Hand-driven 3D-print demonstrator
 ─────────────────────────────────────
 
-  The single- and dual-plate kits use flat printed cams and stock
-  bearings.  See [the print guide] for assembly views, generation
-  commands and the hardware list.
+  A printed demonstrator runs a 61/60 pair the way the hub does, seen
+  from the ring. The ring is a tray on the desk, and a hand-turned
+  carrier holds four crank pins, whose keyed cams carry the pinion
+  through stock bearings. The pins spin at 61:1 relative to the
+  carrier. See <https://pjkundert.github.io/ikona-style/hub-print.html>
+  for the 3D model, exploded along its axis, and [the print guide] for
+  how it works, the parts, the hardware list and assembly.
 
 
 [the print guide] <file:README-print-hub.org>

@@ -2,13 +2,14 @@
 // Serves the repository on a local port (ES modules do not load from file://); three.js comes from its CDN.
 //   node scripts/render-hub.mjs                      -> the hub cutaway, band and crank-drive stills
 //   node scripts/render-hub.mjs name 'query' [W H]   -> out/name.png
+//   PAGE=hub-print.html node scripts/render-hub.mjs name 'query' [W H]   -> a still of another page
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { extname, join, normalize } from 'node:path';
-const chrome = process.env.CHROME || 'google-chrome';
+const chrome = process.env.CHROME || 'google-chrome', page = process.env.PAGE || 'hub.html';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const root = process.cwd();
 const server = createServer(async (req, res) => {
@@ -29,7 +30,7 @@ try {
   for (const [n, qs, w, h] of shots) {
     await promisify(execFile)(chrome, ['--headless=new', '--no-sandbox', '--hide-scrollbars', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
       '--ignore-gpu-blocklist', '--virtual-time-budget=15000', `--window-size=${w},${h}`, `--screenshot=${root}/out/${n}.png`,
-      `http://127.0.0.1:${port}/hub.html?${qs}`]); // async: this process also serves the page
+      `http://127.0.0.1:${port}/${page}?${qs}`]); // async: this process also serves the page
     console.log(`out/${n}.png`);
   }
 } finally { server.close(); }

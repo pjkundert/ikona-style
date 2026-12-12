@@ -10,10 +10,16 @@
  .row[hidden]{display:none}
  #info{grid-column:1/5;white-space:pre-line;font-size:13px;margin-top:8px}
  .err{color:#b00}
+ nav{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:14px}
+ nav b{font-size:16px;margin-right:6px} nav a{color:#2f5f9e} nav i{color:#9a958a;font-style:normal}
 </style></head>
 <body>
+<nav aria-label="Pages"><b>ikona-style</b><span>Animated gear pair</span>
+ <i>·</i><a href="explainer.html">Explainer: how the tooth parameters constrain each other</a>
+ <i>·</i><a href="hub.html">Damper hub (3D, experimental)</a>
+ <i>·</i><a href="hub-print.html">3D-printable demonstrator (exploded view)</a>
+ <i>·</i><a href="https://github.com/pjkundert/ikona-style">Source and notes</a></nav>
 <div id="stage"></div>
-<p style="position:absolute;right:16px;bottom:8px;margin:0"><a href="explainer.html">How the tooth parameters constrain each other →</a></p>
 <form id="f">
  <label>Profile</label><select id="profile" style="grid-column:2/5"><option value="derived">derived (default, first principles)</option><option value="thin-clipped">thin clipped</option><option value="classic">classic</option></select>
  <label>Configuration</label><select id="configuration" style="grid-column:2/5"><option>fixed-ring</option><option>fixed-pinion</option><option>fixed-carrier</option></select>

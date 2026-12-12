@@ -15,8 +15,9 @@ balanced servos are in README-servo.org.
 - Live demo: https://pjkundert.github.io/ikona-style/
 - Explainer (how the parameters constrain each other): https://pjkundert.github.io/ikona-style/explainer.html
 - Notes (PDF): [[https://pjkundert.github.io/ikona-style/docs/README-derivation.pdf][derivation]], [[https://pjkundert.github.io/ikona-style/docs/README-servo.pdf][servos]]
-- [[file:README-print-hub.org][3D-printed hub demonstrator]] with assembly views, hardware and print targets
 - Damper hub, 3D (experimental): https://pjkundert.github.io/ikona-style/hub.html
+- 3D-printable demonstrator (exploded view): https://pjkundert.github.io/ikona-style/hub-print.html,
+  with its [[file:README-print-hub.org][print guide]]: parts, STL export, hardware and assembly
 
 [[./out/derived-20-19-0.png]]
 
@@ -88,6 +89,11 @@ validated for load capacity or manufacture.
 
   [[./out/hub-cutaway.png]]
 
+  =hub-print.html= is a 3D-printable demonstrator of the same mechanism, turned by hand. The ring
+  is a tray, and a carrier spins four crank pins at 61:1 through cams and stock bearings. An
+  explode control separates its parts along the axis, and =make print-stl= exports them for
+  printing ([[file:README-print-hub.org][README-print-hub.org]]).
+
 * Development
 
   | =make test=    | unit tests (=npm test=)                                                    |
@@ -96,10 +102,11 @@ validated for load capacity or manufacture.
   | =make render=  | README figures → =out/=, incl. the 3D hub (headless Chrome; set =CHROME=)  |
   | =make demo=    | serve the demo at http://localhost:8080/                                   |
   | =make docs=    | Derivation, servo and print guides → =docs/*.pdf= and =docs/*.txt= (Emacs, LaTeX) |
+  | =make print-stl= | printed demonstrator: OpenSCAD, STL and parts list → =out/print-*/= (=nix-print-stl=) |
   | =make nix-…=   | any target in the flake's devShell (=nix-docs= uses its Emacs + LaTeX shell) |
 
-  The demo, explainer and hub are static (=index.html=, =explainer.html=, =hub.html= import
-  =./src/=; the hub also loads three.js from a CDN).
+  The demo, explainer and 3D pages are static (=index.html=, =explainer.html=, =hub.html= and
+  =hub-print.html= import =./src/=; the 3D pages also load three.js from a CDN).
   =.github/workflows/pages.yml= publishes them to GitHub Pages on every push to =main=.
 
 * License

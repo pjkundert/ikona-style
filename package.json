@@ -10,6 +10,7 @@
     "./derived": "./src/derived.js",
     "./plates": "./src/plates.js",
     "./hub": "./src/hub.js",
+    "./hub-print": "./src/hub-print.js",
     "./interference": "./src/interference.js"
   },
   "files": [

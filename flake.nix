@@ -34,9 +34,9 @@
         openscadCli = if pkgs.stdenv.isDarwin then pkgs.writeShellScriptBin "openscad" ''
           exec ${pkgs.openscad}/Applications/OpenSCAD.app/Contents/MacOS/OpenSCAD "$@"
         '' else pkgs.openscad;
-        # Xvfb supplies a display for OpenSCAD's PNG renderer on headless Linux.
+        # OpenSCAD exports the STLs; headless Chrome renders the figures (make print-render).
         printInputs = [ pkgs.nodejs_22 pkgs.gnumake pkgs.bash openscadCli ]
-          ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.xvfb-run ];
+          ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.chromium ];
 
         shellHook = ''
           ${pkgs.lib.optionalString pkgs.stdenv.isLinux ''export CHROME="''${CHROME:-chromium}"''}
@@ -52,6 +52,9 @@
         # Default: Node + Python.  `docs`: adds Emacs and LaTeX (large); `make nix-docs` uses it.
         devShells.default = pkgs.mkShell { buildInputs = commonInputs; inherit shellHook; };
         devShells.docs = pkgs.mkShell { buildInputs = commonInputs ++ docInputs; inherit shellHook; };
-        devShells.print = pkgs.mkShell { buildInputs = printInputs; };
+        devShells.print = pkgs.mkShell {
+          buildInputs = printInputs;
+          shellHook = pkgs.lib.optionalString pkgs.stdenv.isLinux ''export CHROME="''${CHROME:-chromium}"'';
+        };
       });
 }
