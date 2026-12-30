@@ -14,9 +14,9 @@ PRINT_OUT	?= out
 PRINT_PAGE	= PAGE=hub-print.html node scripts/render-hub.mjs
 
 # org-mode documents rendered to PDF and text (into docs/, via each #+EXPORT_FILE_NAME)
-DOCS		= README-derivation README-servo README-print-hub
+DOCS		= README-derivation README-servo README-servo-througbore README-print-hub
 
-.PHONY: all help test verify data render demo docs print-scad print-stl print-render clean nix-% FORCE
+.PHONY: all help test verify data render demo docs print-servo print-scad print-stl print-render clean nix-% FORCE
 
 all:		test
 
@@ -25,6 +25,7 @@ help:
 	@echo "make verify     full-revolution interference / contact report -> out/verify.txt"
 	@echo "make data       regenerate data/*.json (continuity, wall clearance, exact overlap)"
 	@echo "make render     README figures -> out/*.png (headless Chrome: CHROME=...)"
+	@echo "make print-servo  four-crank servo study, OpenSCAD, BOM and STLs"
 	@echo "make print-scad   OpenSCAD single- and dual-plate kits and BOMs -> $(PRINT_OUT)/print-{single,dual}/"
 	@echo "make print-stl    the same, with an STL of each printed part (OpenSCAD)"
 	@echo "make print-render README-print-hub.org figures from hub-print.html -> out/print-hub-*.png (CHROME=...)"
@@ -61,6 +62,9 @@ render:
 demo:
 	python3 -m http.server $(PORT)
 
+print-servo:
+	OPENSCAD="$(OPENSCAD)" node scripts/export-hub.mjs servo "$(PRINT_OUT)/print-servo" --stl
+
 print-scad:
 	node scripts/export-hub.mjs 1 "$(PRINT_OUT)/print-single"
 	node scripts/export-hub.mjs 2 "$(PRINT_OUT)/print-dual"
@@ -70,6 +74,9 @@ print-stl:
 	OPENSCAD="$(OPENSCAD)" node scripts/export-hub.mjs 2 "$(PRINT_OUT)/print-dual" --stl
 
 print-render:
+	$(PRINT_PAGE) joint-exploded 'servo&figure&paused&t=0.4&explode=0.83&cut=quarter&zoom=0.96' 960 1080
+	$(PRINT_PAGE) tray-exploded 'figure&paused&t=7&explode=1&plates=2&zoom=1.02' 960 1080
+	$(PRINT_PAGE) joint 'servo&figure&paused&t=0.4&explode=0.3&cut=quarter&zoom=1.12' 1200 1050
 	$(PRINT_PAGE) print-hub-single 'figure&paused&t=7&explode=0&plates=1&zoom=0.95' 1300 950
 	$(PRINT_PAGE) print-hub-exploded 'figure&paused&t=7&explode=1&plates=2&zoom=1.05' 1000 1400
 	$(PRINT_PAGE) print-hub-section 'figure&paused&t=7&explode=0&plates=2&cut=quarter&zoom=1.2' 1300 1000

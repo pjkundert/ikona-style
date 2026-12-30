@@ -1,5 +1,6 @@
 // Damper hub (hub.js, hub.html): the world poses mesh, crank lobes sit in the plate holes, the SR
 // commutation partitions a rotor pole pitch, and the sizing scales as claimed.
+import { jointLayout, jointPose } from '../src/joint.js';
 import assert from 'node:assert/strict';
 import { hubLayout, hubPose, plateShape, srPhase, srPhases, hubSizing, HUB_PRESETS, polygonMoments,
   crankDrive, crankCommutation, crankTorqueSummary } from '../src/hub.js';
@@ -176,3 +177,40 @@ for (const plates of [1, 2]) for (const web of [true, false]) {
   }
 }
 console.log('printed parts need no supports ok');
+
+// Four shafts, each turning all four pinions. Check the physical flats as well as the throws.
+for (const ringRoot of [54, 64, 74]) {
+  const T = jointLayout({ ringRoot }), { L, fit } = T;
+  assert.deepEqual(L.layout.identical.rotateDeg, [0, 90, 180, 270]);
+  assert.ok(L.layout.meshes && L.layout.shakingForce < 1e-9 && L.layout.shakingCouple > 0);
+  assert.ok(Math.abs(L.webs.bore - 2.5) < 1e-9 && Math.abs(L.webs.root - 2.5) < 1e-9);
+  assert.ok(fit.motorGap > 0 && fit.motorToBore > 0 && fit.seatToTube > 0 && fit.outerLand > 0);
+  assert.ok(fit.camWall > 1 && Math.abs(fit.sweep - 0.5) < 1e-9);
+  const cams = T.parts.filter(p => p.plate !== undefined);
+  assert.equal(cams.length, 4);
+  for (const cam of cams) {
+    const key = cam.layers[0].holes[0], a = cam.copies[0].rot;
+    for (const [x, y] of [key[0], key.at(-1)]) assert.ok(Math.abs(x * Math.sin(a) + y * Math.cos(a) - 3.5) < 1e-9);
+  }
+  const R = radial(L.ringOutline), plates = T.parts.filter(p => p.id.startsWith('plate-'));
+  for (let step = 0; step < 64; step++) {
+    const angle = TAU * step / 64, pose = jointPose(L, angle);
+    assert.ok(Math.abs(pose.drum * 64 - angle) < 1e-10);
+    for (const cam of cams) {
+      const k = cam.plate, pl = pose.plates[k];
+      for (const copy of cam.copies) {
+        const { o, a } = copyPlacement(L, pose, copy);
+        const [x, y] = L.crankAt[copy.j];
+        assert.ok(Math.hypot(o[0] - T.e * Math.sin(a) - x - pl.x, o[1] + T.e * Math.cos(a) - y - pl.y) < 1e-8);
+      }
+      assert.ok(L.rBore - Math.hypot(pl.x, pl.y) >= L.thru + 0.5 - 1e-9);
+      let gap = Infinity;
+      for (const [x, y] of plates[k].layers[0].outer) {
+        const u = x + pl.x, v = y + pl.y;
+        gap = Math.min(gap, R(Math.atan2(v, u) - pose.drum) - Math.hypot(u, v));
+      }
+      assert.ok(Math.abs(gap) < 0.01, 'quarter-phase mesh gap ' + gap);
+    }
+  }
+}
+console.log('servo sleeve clearance, cam flats, shaft synchronization and four meshes ok');

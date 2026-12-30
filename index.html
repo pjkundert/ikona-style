@@ -1,29 +1,105 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ikona-style demo</title>
+<title>Ikona-style gears · Through-bore robot joints | Perry Kundert</title>
+<meta name="description" content="Explore a 64:1 robot joint with four camshafts and a 41 mm through-bore. Inspect the 3D assembly, animate tooth contact and print a hand demonstrator.">
+<meta property="og:image" content="https://pjkundert.github.io/ikona-style/out/joint.png">
 <style>
- body{font:14px system-ui,sans-serif;margin:0;display:flex;flex-wrap:wrap;gap:16px;padding:16px;background:#eceae4;color:#1d2330}
- #stage{width:min(80vh,92vw);height:min(80vh,92vw);background:#f7f5f0;border-radius:8px}
- form{display:grid;grid-template-columns:auto 170px 64px 18px;gap:8px 10px;align-content:start}
+ *{box-sizing:border-box}
+ :root{--ink:#182e36;--green:#00665b;--rule:#c7cfcb;--paper:#fafaf7;--muted:#475d61}
+ body{font:16px/1.55 system-ui,sans-serif;margin:0;background:var(--paper);color:var(--ink);accent-color:var(--green)}
+ header,section,footer{width:min(1220px,92%);margin:auto}
+ header,nav,.links,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px}
+ header{padding:20px 0;border-bottom:1px solid var(--rule);justify-content:space-between}
+ header strong{font-size:21px;letter-spacing:-.04em}
+ header strong:before{content:"";display:inline-block;width:12px;height:12px;border:5px double var(--green);border-radius:50%;vertical-align:-3px;margin-right:10px}
+ a{color:var(--green);text-underline-offset:4px}
+ nav,.actions,.links{font-size:14px;font-weight:600}
+ nav a{text-decoration:none;color:var(--ink)}
+ nav a:hover,.drawing:hover b{text-decoration:underline}
+ .hero{display:grid;grid-template-columns:41fr 59fr;align-items:center;gap:4%;padding:clamp(28px,4vw,66px) 0}
+ .eyebrow, .drawing span{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--green)}
+ h1,h2{letter-spacing:-.045em;line-height:1.06;margin:16px 0}
+ h1{font-size:clamp(40px,4.6vw,66px);text-wrap:balance}
+ h2{font-size:clamp(30px,3vw,42px)}
+ p{color:var(--muted);margin:12px 0}
+ .intro{font-size:clamp(17px,1.4vw,20px);max-width:45ch}
+ .actions{margin-top:26px}
+ .primary{color:white;background:var(--green);padding:12px 18px;border-radius:5px;text-decoration:none}
+ .primary:hover{background:#004941}
+ .models{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#fafaf7}
+ .drawing{background:#e7e4dd;text-decoration:none;color:var(--ink);padding:12px 0 18px;text-align:center;display:grid;align-content:start}
+ .drawing img{width:100%;height:auto;display:block;mix-blend-mode:darken}
+ .drawing span{margin:6px 0}
+ .drawing b{font-size:clamp(14px,1.19vw,17px);padding:0 6px}
+ .research{border-block:1px solid var(--rule);padding:26px 0;display:grid;grid-template-columns:1fr 1fr;gap:6%}
+ .research p{margin:6px 0}
+ #mesh{padding:40px 0}
+ .workbench{display:grid;grid-template-columns:minmax(0,1fr) minmax(440px, .87fr);gap:4%;margin-top:24px}
+ #stage{width:min(100%,78vh);aspect-ratio:1;align-self:start;justify-self:center}
+ form{display:grid;grid-template-columns:1.25fr 1fr 56px 16px;gap:8px;align-content:start;align-items:center;font-size:14px}
+ input,select{min-width:0;margin:0} select,button{font:inherit;padding:5px;border-radius:4px;border:1px solid #aab8b4;background:white;color:var(--ink)}
+ button{cursor:pointer}button:hover{border-color:var(--green)}
  output{font-variant-numeric:tabular-nums}
- .clamp{color:#c07000;font-weight:bold;visibility:hidden} .clamp.on{visibility:visible}
+ .clamp{color:#a04f00;font-weight:bold;visibility:hidden} .clamp.on{visibility:visible}
  .row[hidden]{display:none}
  #info{grid-column:1/5;white-space:pre-line;font-size:13px;margin-top:8px}
  .err{color:#b00}
- nav{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:14px}
- nav b{font-size:16px;margin-right:6px} nav a{color:#2f5f9e} nav i{color:#9a958a;font-style:normal}
+ footer{padding:24px 0 42px;border-top:1px solid var(--rule)}
+ @media(max-width:940px){
+  .hero,.workbench{grid-template-columns:1fr;gap:26px}
+  .intro{max-width:64ch}.models,form{width:min(100%,690px);margin:auto}
+  #stage{max-width:560px}
+ }
+ @media(max-width:640px){
+  header,nav,.actions{gap:10px 16px}header{padding:12px 0}nav{font-size:13px}
+  .research{grid-template-columns:1fr;gap:20px}
+  .drawing span{font-size:10px}.drawing b{font-size:13px}.drawing{padding:4px 0 12px}
+  form{grid-template-columns:1.25fr 1fr 45px 13px;gap:7px 4px;font-size:13px}
+ }
 </style></head>
 <body>
-<nav aria-label="Pages"><b>ikona-style</b><span>Animated gear pair</span>
- <i>·</i><a href="explainer.html">Explainer: how the tooth parameters constrain each other</a>
- <i>·</i><a href="hub.html">Damper hub (3D, experimental)</a>
- <i>·</i><a href="hub-print.html">3D-printable demonstrator (exploded view)</a>
- <i>·</i><a href="https://github.com/pjkundert/ikona-style">Source and notes</a></nav>
+<header><strong>ikona-style</strong>
+ <nav aria-label="Project"><a href="#mesh">Gear explorer</a><a href="docs/README-servo-througbore.pdf">Design study</a><a href="https://github.com/pjkundert/ikona-style">GitHub ↗</a></nav>
+</header>
+<main>
+<section class="hero">
+ <div>
+  <div class="eyebrow">Robot joint research / Perry Kundert</div>
+  <h1>Drive the ring. Keep the centre open.</h1>
+  <p class="intro">Four camshafts drive a 64:1 reducer around a 41 mm passage for cables and hoses. Can four evenly spaced gear meshes reduce housing distortion enough to build a lighter joint?</p>
+  <div class="actions"><a class="primary" href="hub-print.html?servo">Explore the joint in 3D →</a><a href="docs/README-servo-througbore.pdf">Read the study (PDF)</a></div>
+ </div>
+ <div class="models">
+  <a class="drawing" href="hub-print.html?servo&amp;explode=0.83"><img width="960" height="1080" src="out/joint-exploded.png" alt="Cutaway with four motor envelopes above the orbiting pinions and open central sleeve"><span>64:1 / Four pinions</span><b>Through-bore joint ↗</b></a>
+  <a class="drawing" href="hub-print.html?plates=2&amp;explode=1"><img width="960" height="1080" src="out/tray-exploded.png" alt="Exploded two-plate assembly with eccentric cams and stock bearings"><span>61:1 / Two pinions</span><b>Printable demonstrator ↗</b></a>
+ </div>
+</section>
+<section class="research" aria-label="Research status">
+ <div><div class="eyebrow">Geometry simulation</div>
+ <p>The non-involute teeth can touch on both flanks, allowing reversal without free play in the ideal geometry. With 0.15 mm of print clearance per flank, the model predicts about 17 arcminutes of free rotation.</p>
+ <a href="https://github.com/pjkundert/ikona-style/blob/main/scripts/servo-througbore.mjs">Reproduce the calculation</a></div>
+ <div><div class="eyebrow">Next experiment</div>
+ <p>Measure reversal error and ring distortion under load. Torque capacity and service life remain untested. I’m looking for robotics and automation teams with a joint duty cycle or test rig.</p>
+ <a href="mailto:perry@dominionrnd.com">Discuss a bench test with Perry Kundert</a></div>
+</section>
+<section id="mesh">
+ <div class="eyebrow">Interactive model</div>
+ <h2>Explore the tooth contact</h2>
+ <p>Start with a 20/19 pair to see the tooth shape, or load one plate of the through-bore joint. The ideal 64/63 model finds six or seven teeth near contact per flank at each sampled position. In the joint the pinion orbits without spinning and the ring turns once per 64 crank revolutions.</p>
+ <div class="links"><button id="basic">20/19 fixed ring</button><button id="joint">64/63 joint</button><a href="explainer.html">Parameter guide</a><a href="docs/README-derivation.pdf">Derivation (PDF)</a></div>
+ <div class="workbench">
 <div id="stage"></div>
 <form id="f">
- <label>Profile</label><select id="profile" style="grid-column:2/5"><option value="derived">derived (default, first principles)</option><option value="thin-clipped">thin clipped</option><option value="classic">classic</option></select>
- <label>Configuration</label><select id="configuration" style="grid-column:2/5"><option>fixed-ring</option><option>fixed-pinion</option><option>fixed-carrier</option></select>
+ <label for="profile">Profile</label><select id="profile" style="grid-column:2/5"><option value="derived">derived (default)</option><option value="thin-clipped">thin clipped</option><option value="classic">classic</option></select>
+ <label for="configuration">Configuration</label><select id="configuration" style="grid-column:2/5"><option>fixed-ring</option><option>fixed-pinion</option><option>fixed-carrier</option></select>
 </form>
+ </div>
+</section>
+</main>
+<footer>
+ <div class="links"><a href="docs/README-print-hub.pdf">Print guide (PDF)</a><a href="hub.html">3D damper hub</a><a href="docs/README-servo.pdf">Phased servos (PDF)</a><a href="https://dominionrnd.com/products/ikona-style/">Dominion Research &amp; Development</a></div>
+ <p>Independent research by Perry Kundert. This project is unaffiliated with Ikona Gears.</p>
+</footer>
 <script type="module">
 // Static page: relative ESM import, no build step (GitHub Pages / Cloudflare Pages).
 import { createIkonaGear, constraints, constrainedOptions } from './src/index.js';
@@ -32,9 +108,9 @@ const SLIDERS = [['ringTeeth', 'Ring teeth Z1'], ['pinionTeeth', 'Pinion teeth Z
   ['eccentricity', 'Offset e (m)'], ['tipClip', 'Tip clip (m)'], ['spiralB', 'Spiral b'],
   ['tipRadius', 'Tip & root fillet radius (m)'], ['tipMargin', 'Tip margin (m)'], ['socketRelief', 'Socket relief (m)'], ['wallClearance', 'Root wall clearance (m)']];
 for (const [k, label] of SLIDERS) form.insertAdjacentHTML('beforeend',
-  `<label class="row" data-k="${k}">${label}</label><input class="row" data-k="${k}" type="range" id="${k}"><output class="row" data-k="${k}" id="${k}o"></output><span class="row clamp" data-k="${k}" id="${k}c" title="value was clamped to the valid range">⚠</span>`);
-form.insertAdjacentHTML('beforeend', `<label>Speed (rev/s in)</label><input type="range" id="sp" min="0" max="2" step="0.01" value="0.25"><output id="spo">0.25</output><span></span>
- <label>Overlay</label><input type="checkbox" id="ov" checked><span></span><span></span>
+  `<label for="${k}" class="row" data-k="${k}">${label}</label><input class="row" data-k="${k}" type="range" id="${k}"><output class="row" data-k="${k}" id="${k}o"></output><span class="row clamp" data-k="${k}" id="${k}c" title="value was clamped to the valid range">⚠</span>`);
+form.insertAdjacentHTML('beforeend', `<label for="sp">Speed (rev/s in)</label><input type="range" id="sp" min="0" max="2" step="0.01" value="0.25"><output id="spo">0.25</output><span></span>
+ <label for="ov">Overlay</label><input type="checkbox" id="ov" checked><span></span><span></span>
  <label></label><button type="button" id="pp">Pause</button><span></span><span></span><div id="info"></div>`);
 let state = { ringTeeth: 20, toothDifference: 1, profile: 'derived', configuration: 'fixed-ring' };
 const gear = createIkonaGear($('stage'), { ringTeeth: 20, pinionTeeth: 19, overlay: true, speed: 0.25 });
@@ -60,7 +136,22 @@ for (const [k] of SLIDERS) $(k).addEventListener('change', () => { state[k] = +$
 for (const k of ['profile', 'configuration']) $(k).addEventListener('change', () => { state[k] = $(k).value; delete state.eccentricity; delete state.tipClip; delete state.spiralB; delete state.tipRadius; delete state.tipMargin; delete state.socketRelief; delete state.wallClearance; apply(k); });
 $('ov').addEventListener('change', () => gear.setOverlay($('ov').checked));
 $('sp').addEventListener('input', () => { gear.setSpeed(+$('sp').value); $('spo').value = $('sp').value; });
-let on = true; $('pp').onclick = () => { on = !on; on ? gear.play() : gear.pause(); $('pp').textContent = on ? 'Pause' : 'Play'; };
+function preset(ringTeeth, configuration) {
+  state = { ringTeeth, toothDifference: 1, profile: 'derived', configuration };
+  $('profile').value = state.profile;
+  $('configuration').value = configuration;
+  apply(null);
+}
+$('basic').onclick = () => preset(20, 'fixed-ring');
+$('joint').onclick = () => preset(64, 'fixed-pinion');
+let on = !matchMedia('(prefers-reduced-motion: reduce)').matches, visible = false;
+function playback() {
+  if (on && visible) gear.play(); else gear.pause();
+  $('pp').textContent = on ? 'Pause' : 'Play';
+}
+$('pp').onclick = () => { on = !on; playback(); };
+playback();
+new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; playback(); }).observe($('stage'));
 apply(null);
 </script>
 </body></html>

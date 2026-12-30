@@ -29,13 +29,14 @@
 <div id="app">
 <div id="view"><div id="hud"></div><div id="tip"></div></div>
 <aside id="panel">
+ <p><a id="switch" href="?servo">Four-crank servo joint ↗</a></p>
  <h1>Printed demonstrator <small>3D-printable, on stock bearings</small></h1>
  <p class="lead">The ring gear is a tray that stays on the desk. The inner assembly is a spool: a web and a hollow
  tube printed as one part, with the carrier keyed onto the tube. It turns on two 688 bearings on a fixed post. Turn
  the carrier by its handle: the pinion plates orbit on their cams, and each crank pin spins Z1/d times as fast as
  the carrier, relative to it. Drag to orbit the view, and hover over a part to name it.</p>
- <p class="note"><a href="./">Gear demo</a> · <a href="hub.html">damper hub</a> ·
- <a href="https://github.com/pjkundert/ikona-style/blob/main/README-print-hub.org">print guide, parts and STL export</a></p>
+ <p class="note"><a href="./">Overview</a> · <a href="./#mesh">Gear demo</a> · <a href="hub.html">damper hub</a> ·
+ <a id="guide" href="docs/README-print-hub.pdf">print guide, parts and STL export</a></p>
  <h2>Explode</h2>
  <div class="row"><label for="explode">Explode</label><input id="explode" type="range" min="0" max="1" step="0.01" value="0.55"><b></b></div>
  <div class="row"><label for="breathe">Auto explode</label><select id="breathe"><option value="off">off</option><option value="on">in and out</option></select><b></b></div>
@@ -50,6 +51,11 @@
  <div class="row"><label for="plates">Pinion plates</label><select id="plates"><option value="1">1</option><option value="2">2, at 0° and 180°</option></select><b></b></div>
  <div class="row"><label for="cranks">Crank pins</label><select id="cranks"><option>3</option><option selected>4</option><option>5</option><option>6</option></select><b></b></div>
  <div class="row"><label for="web">Pin tips</label><select id="web"><option value="1">tied by a web</option><option value="0">cantilevered</option></select><b></b></div>
+ <div id="joint-options" hidden>
+ <div class="row"><label for="radius">Ring root radius</label><input id="radius" type="range" min="54" max="74" step="1" value="64"><b></b></div>
+ <div class="row"><label for="webmm">Minimum web</label><input id="webmm" type="range" min="2" max="4" step="0.25" value="2.5"><b></b></div>
+ <div class="row"><label for="relief">Tooth clearance</label><input id="relief" type="range" min="0" max="0.2" step="0.01" value="0"><b></b></div>
+ </div>
  <h2>Fit</h2>
  <table id="fit"></table>
  <h2>Parts, bottom to top</h2>
@@ -75,6 +81,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { TRAY_PAIRS, printableTray, trayPose, trayInterference } from './src/hub-print.js';
 
+import { jointLayout, jointPose } from './src/joint.js';
 const TAU = 2 * Math.PI, $ = (id) => document.getElementById(id), STEP = 16; // mm between explode ranks at 100%
 const q = new URLSearchParams(location.search);
 if (q.has('figure')) { $('panel').style.display = 'none'; $('app').style.gridTemplateColumns = '1fr'; $('hud').style.display = 'none'; } // ?figure: the 3D view only
@@ -82,10 +89,34 @@ if (q.has('figure')) { $('panel').style.display = 'none'; $('app').style.gridTem
 // ---------- controls ----------
 for (const [k, v] of Object.entries(TRAY_PAIRS)) $('pair').add(new Option(`${k} · ${v.note}`, k));
 const keys = ['explode', 'breathe', 'tray', 'cut', 'speed', 'pair', 'plates', 'cranks', 'web'];
+const servo = q.has('servo');
+if (servo) {
+  document.title = 'Four-crank servo joint';
+  $('guide').href = 'docs/README-servo-througbore.pdf';
+  $('guide').textContent = 'Joint study and test plan (PDF)';
+  $('switch').href = 'hub-print.html';
+  $('switch').textContent = 'Printed tray demonstrator ↗';
+  document.querySelector('h1').textContent = 'Four-crank servo joint';
+  document.querySelector('.lead').textContent = 'Four motors turn synchronized D-shafts. Their cams orbit four 63-tooth pinions in quarter turns around a fixed hollow sleeve. The 64-tooth shell turns once per 64 shaft revolutions. Drag to orbit, hover to identify parts.';
+  $('joint-options').hidden = false;
+  for (const id of ['pair', 'plates', 'cranks', 'web']) $(id).parentElement.style.display = 'none';
+  keys.push('radius', 'webmm', 'relief');
+  $('explode').value = 0.12;
+  $('cut').value = 'quarter';
+  $('speed').max = 60;
+  $('speed').value = 12;
+  document.querySelector('label[for=speed]').textContent = 'Crank speed';
+  document.querySelector('label[for=tray]').textContent = 'Output shell';
+  const notes = document.querySelectorAll('#parts ~ p');
+  notes[0].textContent = 'The two fixed carriers react torque through the sleeve and four axial ties. The ring receives torque through four mesh zones 90° apart. Equal tangential loading cancels net in-plane force, but the axial spacing leaves a rocking couple.';
+  notes[1].textContent = 'The motors and output bearings are packaging envelopes. The animation prescribes motion. Zero clearance is an ideal tooth geometry. Load sharing, case distortion and lost motion under reversal require testing.';
+  $('parts').previousElementSibling.textContent = 'Hide individual layers to inspect the four cam flats, bearing seats and center passage.';
+}
 for (const k of keys) if (q.has(k)) $(k).value = q.get(k);
 const P = {};
 function readControls() {
   for (const k of keys) { const el = $(k); P[k] = el.type === 'range' ? Number(el.value) : el.value; }
+  if (servo) for (const id of ['radius', 'webmm', 'relief']) $(id).parentElement.querySelector('b').textContent = P[id] + ' mm';
   P.plates = Number(P.plates); P.cranks = Number(P.cranks);
   $('explode').parentElement.querySelector('b').textContent = `${Math.round(P.explode * 100)}%`;
   $('speed').parentElement.querySelector('b').textContent = `${P.speed} rpm`;
@@ -98,6 +129,10 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); }
 catch (e) { // no WebGL: show a still of the model instead of an empty box
   view.insertAdjacentHTML('afterbegin', '<img alt="Exploded view of the printed demonstrator" src="out/print-hub-exploded.png" style="width:100%;height:100%;object-fit:contain">');
+  if (servo) {
+    view.querySelector('img').src = 'out/joint.png';
+    view.querySelector('img').alt = 'Four-crank servo joint cutaway';
+  }
   $('hud').textContent = 'WebGL is not available: a still of the model'; throw e;
 }
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -114,7 +149,8 @@ const controls = new OrbitControls(camera, renderer.domElement); controls.enable
 
 // materials: one per printed or steel part (so the tray can be ghosted); bearings share races and shields
 const std = (color, metalness, roughness) => new THREE.MeshStandardMaterial({ color, metalness, roughness, side: THREE.DoubleSide });
-const PRINTED = { tray: 0x3e8e88, web: 0xa9572a, // the web and tube turn with the carrier, so a darker shade of its colour
+const PRINTED = { 'face-rear': 0x526476, 'face-motor': 0x526476, sleeve: 0xc6783a, 'plate-c': 0xd56846, 'plate-d': 0x8d74b8,
+  'cam-c': 0xc48e33, 'cam-d': 0x369686, tray: 0x3e8e88, web: 0xa9572a, // the web and tube turn with the carrier, so a darker shade of its colour
   'plate-a': 0xe0b13a, 'plate-b': 0x4f7fc4, 'cam-a': 0x8e5bb5, 'cam-b': 0x6b45a0,
   carrier: 0xdd7f2f, pointer: 0xc23b30 };
 const colorOf = (part) => part.kind === 'steel' ? 0xcfd4d9 : part.kind === 'bearing' ? 0xc9ced3
@@ -146,7 +182,8 @@ const hidden = new Set();
 function build() {
   if (root) { scene.remove(root); root.traverse((o) => o.geometry && o.geometry.dispose()); }
   root = new THREE.Group(); scene.add(root);
-  const T = printableTray({ pair: P.pair, plates: P.plates, cranks: P.cranks, web: P.web === '1' }), { L } = T;
+  if (H) for (const material of H.materials.values()) material?.dispose();
+  const T = servo ? jointLayout({ ringRoot: P.radius, web: P.webmm, toothClearance: P.relief }) : printableTray({ pair: P.pair, plates: P.plates, cranks: P.cranks, web: P.web === '1' }), { L } = T;
   const frames = { tray: new THREE.Group(), carrier: new THREE.Group(), crank: L.crankAt.map(() => new THREE.Group()), plate: L.layers.map(() => new THREE.Group()) };
   root.add(frames.tray, frames.carrier, ...frames.crank, ...frames.plate);
   const groups = new Map(), materials = new Map();
@@ -162,7 +199,7 @@ function build() {
       return g;
     }));
   }
-  H = { T, L, frames, groups, materials, hits: trayInterference(T, { samples: 6 }) };
+  H = { T, L, frames, groups, materials, hits: servo ? [] : trayInterference(T, { samples: 6 }) };
   applyLook(); writeStatic(); pose();
 }
 function applyLook() {
@@ -179,7 +216,9 @@ function applyLook() {
 let simT = Number(q.get('t') || 0), wallT = 0, playing = !q.has('paused'), live = {};
 const explodeNow = () => P.breathe === 'on' ? P.explode * (0.5 - 0.5 * Math.cos((TAU * wallT) / 9)) : P.explode;
 function pose() {
-  const { L, frames, groups } = H, phi = (P.speed * TAU / 60) * simT, p = trayPose(L, phi);
+  const { L, frames, groups } = H, angle = (P.speed * TAU / 60) * simT;
+  const p = servo ? jointPose(L, angle) : trayPose(L, angle), phi = p.phi;
+  if (servo) frames.tray.rotation.z = p.drum;
   frames.carrier.rotation.z = phi;
   L.crankAt.forEach(([x, y], j) => {
     frames.crank[j].position.set(x * Math.cos(phi) - y * Math.sin(phi), x * Math.sin(phi) + y * Math.cos(phi), 0);
@@ -188,7 +227,7 @@ function pose() {
   p.plates.forEach((pl, k) => { frames.plate[k].position.set(pl.x, pl.y, 0); frames.plate[k].rotation.z = pl.rot; });
   const dz = explodeNow() * STEP;
   for (const list of groups.values()) for (const g of list) g.position.z = g.userData.rank * dz;
-  live = { phi, relative: p.pin - phi };
+  live = { phi, drum: p.drum, relative: p.pin - phi };
 }
 
 // ---------- readouts ----------
@@ -196,9 +235,20 @@ const fmt = (x, d = 1) => Number(x).toFixed(d);
 const deg = (a) => `${fmt(((((a * 180) / Math.PI) % 360) + 360) % 360, 0)}°`;
 const row = ([k, v, cls = '']) => `<tr><td>${k}</td><td class="${cls}">${v}</td></tr>`;
 function writeStatic() {
-  const { T, L, hits } = H, f = T.fit, pb = T.bearings.plate, webMin = Math.min(...Object.values(f.webs));
+  const { T, L, hits } = H, f = T.fit, pb = T.bearings.plate, webMin = Math.min(...Object.values(L.webs));
   const mark = (good) => (good ? 'ok' : 'warn');
-  $('fit').innerHTML = [
+  const rows = servo ? [
+    ['Maximum clear bore', 'Ø' + fmt(2 * f.bore, 2) + ' mm', 'ok'],
+    ['Output shell', 'Ø' + fmt(2 * L.rDrum) + ' mm'],
+    ['Sleeve wall · running gap', '6 mm · ' + fmt(f.sweep) + ' mm'],
+    ['Crank pitch circle', 'Ø' + fmt(2 * L.rCrank) + ' mm'],
+    ['Eccentricity · cam wall', fmt(L.e, 2) + ' · ' + fmt(f.camWall, 2) + ' mm'],
+    ['Bearing seat to root / bore', fmt(f.web, 2) + ' mm each'],
+    ['Motor spacing, edge to edge', fmt(f.motorGap) + ' mm'],
+    ['Shaft / pinion bearings', '688 / 6802'],
+    ['Output bearing envelope', T.parts.find(p => p.id === 'race-rear').bearing.d + ' × ' + (2 * L.ringRoot + 8) + ' × 7 mm'],
+    ['Ideal torque share per mesh', '25%'],
+  ] : [
     ['Ratio, pins to carrier', `${fmt(L.ratio, 1)} : 1`],
     ['Throw e', `${fmt(T.e, 2)} mm`],
     ['Pinion bearings', `${pb.name}: ${pb.d} × ${pb.D} × ${pb.B} mm`],
@@ -213,7 +263,8 @@ function writeStatic() {
     ['Post', `M8 × ${T.lengths.bolt} bolt`],
     ['Crank pins', `${T.cranks} × ${fmt(T.lengths.pin, 1)} mm, 5 mm D-shaft`],
     ['Height, base to handle', `${fmt(Math.max(...T.parts.flatMap((p) => p.layers.map((l) => l.z1))) + T.z.base, 0)} mm`],
-  ].map(row).join('');
+  ];
+  $('fit').innerHTML = rows.map(row).join('');
   const sorted = [...T.parts].sort((a, b) => a.rank - b.rank);
   $('parts').innerHTML = sorted.map((p) => {
     const c = `#${colorOf(p).toString(16).padStart(6, '0')}`;
@@ -224,6 +275,14 @@ function writeStatic() {
 }
 function writeLive() {
   const { L } = H;
+  if (servo) {
+    $('live').innerHTML = [
+      ['Shaft angle', deg(live.relative)],
+      ['Ring angle · speed', fmt(live.drum * 360 / TAU, 2) + '° · ' + fmt(P.speed / L.ratio, 3) + ' rpm'],
+    ].map(row).join('');
+    $('hud').textContent = '64:1 · Ø' + fmt(2 * H.T.fit.bore) + ' mm through bore · ' + Math.round(explodeNow() * 100) + '% exploded';
+    return;
+  }
   $('live').innerHTML = [
     ['Carrier angle', deg(live.phi)],
     ['Pins, relative to the carrier', `${deg(live.relative)} · ${fmt(-L.ratio * P.speed, 1)} rpm`],
@@ -244,7 +303,7 @@ function frame(dir = null) { // ?cam=iso|low|side|top, ?zoom=1.4. Fits the assem
 const resetView = () => frame(DIRS[q.get('cam')] || DIRS.iso);
 function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 new ResizeObserver(resize).observe(view);
-const rebuildKeys = new Set(['pair', 'plates', 'cranks', 'web']);
+const rebuildKeys = new Set(['pair', 'plates', 'cranks', 'web', 'radius', 'webmm', 'relief']);
 for (const k of keys) $(k).addEventListener('input', () => {
   readControls();
   if (rebuildKeys.has(k)) { build(); frame(); } else if (k === 'explode' || k === 'breathe') frame(); else if (k === 'tray' || k === 'cut') applyLook();

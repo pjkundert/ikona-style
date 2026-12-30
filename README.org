@@ -1,30 +1,58 @@
-#+title: ikona-style: Ikona-Style Internal Gears and Servos
+#+title: Ikona-style gears for through-bore robot joints
 #+author: Perry Kundert
 #+email: perry@dominionrnd.com
 #+OPTIONS: ^:nil toc:nil
 
-A dependency-free JavaScript module that generates, animates and checks /Ikona-style/ internal
-gear pairs: a ring with \(Z_1\) teeth meshing with a pinion of \(Z_2=Z_1-d\) teeth, for \(d\) of
-1 to 4.  One such stage reduces by \(Z_2/d\) -- 100:1 from a 101/100 pair -- with many teeth in
-contact and no contact at the line of centres.
+*Can a high-ratio robot joint leave its centre open and spread torque around a lightweight housing?*
+This project explores a single-stage, 64:1 reducer with four peripheral drive shafts.
+A 41 mm passage leaves room for wiring, coolant or hydraulic lines through the joint.
 
-The tooth flanks are /derived/: exact conjugates of an Archimedes-spiral path of contact about the
-pinion centre, from Willis's condition (README-derivation.org).  Phased multi-plate layouts for
-balanced servos are in README-servo.org.
+[[https://pjkundert.github.io/ikona-style/][Explore the designs]] · [[https://pjkundert.github.io/ikona-style/docs/README-servo-througbore.pdf][Read the six-page design study (PDF)]] · [[https://pjkundert.github.io/ikona-style/#mesh][Animate the tooth contact]]
 
-- Live demo: https://pjkundert.github.io/ikona-style/
-- Explainer (how the parameters constrain each other): https://pjkundert.github.io/ikona-style/explainer.html
-- Notes (PDF): [[https://pjkundert.github.io/ikona-style/docs/README-derivation.pdf][derivation]], [[https://pjkundert.github.io/ikona-style/docs/README-servo.pdf][servos]]
-- Damper hub, 3D (experimental): https://pjkundert.github.io/ikona-style/hub.html
-- 3D-printable demonstrator (exploded view): https://pjkundert.github.io/ikona-style/hub-print.html,
-  with its [[file:README-print-hub.org][print guide]]: parts, STL export, hardware and assembly
+| [[https://pjkundert.github.io/ikona-style/hub-print.html?servo&explode=0.83][64:1 through-bore joint · Open in 3D]] | [[https://pjkundert.github.io/ikona-style/hub-print.html?plates=2&explode=1][61:1 hand demonstrator · Open in 3D]] |
+|---+---|
+| [[file:out/joint-exploded.png]] | [[file:out/tray-exploded.png]] |
+
+*Four places to deliver torque.* Each crank drives all four pinions. Their orbits are
+90° apart, so the teeth engage the output ring in four quadrants. If those zones share
+load evenly, the ring should resist ovalization. That could let a designer reduce
+housing mass while keeping the bore open.
+
+*An inexpensive way to try the mechanism.* Print the two-plate demonstrator, add
+standard bearings and turn the carrier by hand. Watch the red pointers turn 61 times
+relative to the carrier in one revolution. The [[file:README-print-hub.org][build guide]] covers parts, assembly and STL export.
+
+* What we can test
+
+The non-involute tooth form allows contact on both flanks at once. In principle,
+that lets the joint reverse without taking up slack. The ideal 64/63 model finds
+six or seven teeth near contact on each flank across 128 sampled positions.
+The default 0.15 mm print relief gives about 17 arcminutes
+of simulated free rotation. The gap between those results is a manufacturing question.
+Run =node scripts/servo-througbore.mjs= to reproduce the calculation.
+
+This is an independent design study. Torque capacity, backlash under load and service
+life still need bench measurements. The [[file:README-servo-througbore.org][Galaxie comparison]] sets out the test plan.
+
+*Interested in a joint evaluation?* I'm looking for robotics and industrial automation
+engineers with a joint envelope, a reversing duty cycle or a test rig. I'd like to
+measure lost motion and ring distortion under load. Contact [[mailto:perry@dominionrnd.com][Perry Kundert]] at
+[[https://dominionrnd.com/products/ikona-style/][Dominion Research & Development]].
+
+* Gear geometry and simulation
+
+The dependency-free JavaScript library derives non-involute tooth flanks from an
+Archimedean spiral path of contact using Willis's condition. Choose a tooth-count
+difference of one to four. With a fixed ring, a 101/100 pair gives 100:1 reduction.
+Holding the pinion orientation fixed and driving the ring as output gives 101:1.
+
+- [[https://pjkundert.github.io/ikona-style/explainer.html][Interactive parameter guide]] and [[https://pjkundert.github.io/ikona-style/docs/README-derivation.pdf][tooth derivation (PDF)]]
+- [[https://pjkundert.github.io/ikona-style/hub.html][Experimental 3D damper hub]] and [[https://pjkundert.github.io/ikona-style/docs/README-servo.pdf][phased servos and energy recovery (PDF)]]
 
 [[./out/derived-20-19-0.png]]
 
-Ikona is a name used by Ikona Gears for its products; this project is not affiliated with them.
-"Ikona-style" refers to the public, expired-patent idea behind them (US 5,505,668; see
-README-derivation.org).  The geometry has been checked for interference and contact, but not
-validated for load capacity or manufacture.
+This project is independent of Ikona Gears. “Ikona-style” refers to the principle
+described in US 5,505,668. See [[file:README-derivation.org][the derivation]] for the geometric assumptions.
 
 * Use
 
@@ -102,6 +130,7 @@ validated for load capacity or manufacture.
   | =make render=  | README figures → =out/=, incl. the 3D hub (headless Chrome; set =CHROME=)  |
   | =make demo=    | serve the demo at http://localhost:8080/                                   |
   | =make docs=    | Derivation, servo and print guides → =docs/*.pdf= and =docs/*.txt= (Emacs, LaTeX) |
+  | =make print-servo= | four-crank study parts, STL files and parts list → =out/print-servo/= |
   | =make print-stl= | printed demonstrator: OpenSCAD, STL and parts list → =out/print-*/= (=nix-print-stl=) |
   | =make nix-…=   | any target in the flake's devShell (=nix-docs= uses its Emacs + LaTeX shell) |
 

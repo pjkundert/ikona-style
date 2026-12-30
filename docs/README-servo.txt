@@ -32,7 +32,11 @@ Table of Contents
 .. 2. As an Inerter (J-Damper)
 .. 3. A 3D Model
 .. 4. Hand-driven 3D-print demonstrator
-5. Using the Code
+5. Four-crank robotic joint
+.. 1. Bore and bearing package
+.. 2. Load sharing and reversal
+.. 3. Study parts
+6. Using the Code
 
 
 1 Recommendations
@@ -417,7 +421,81 @@ Table of Contents
 [the print guide] <file:README-print-hub.org>
 
 
-5 Using the Code
+5 Four-crank robotic joint
+══════════════════════════
+
+  <./out/joint.png>
+
+  Open `hub-print.html?servo' with `make demo'. Set Explode to zero for
+  the assembled geometry. Hide the shell or select a section to see how
+  the D-shafts drive the pinions.  The fixed end carriers clamp a hollow
+  sleeve between them with four axial M3 ties.  The shell is the slow
+  output. Each shaft passes through both carriers and projects 16 mm
+  beyond the motor face. The four motor envelopes are 28 mm in diameter.
+
+  With a 64/63 pair, one shaft revolution advances the ring by 1/64
+  turn. All four D-flats face the same direction at assembly. Each shaft
+  takes cams A, B, C and D in that order. In the cam's own frame, rotate
+  the D cut by 0, -90, -180 and -270 degrees relative to the first
+  cut. This gives throws at 0, 90, 180 and 270 degrees in the assembled
+  frame. Rotate the identical pinions through the same positive quarter
+  turns relative to A. The tooth meshes are in step because 64 divides
+  evenly by four.
+
+
+5.1 Bore and bearing package
+────────────────────────────
+
+  The 146 mm shell example has a 41.99 mm nominal passage, a 6 mm sleeve
+  wall and 0.5 mm radial running clearance at the closest point of each
+  orbit. Four 8 mm shafts run in eight 688 bearings. Sixteen 6802
+  bearings carry the cams.  The maximum bore radius for the circular
+  seats and equal web constraints is
+
+  \[ r_{clear} = r_{root,pinion} - 2(r_{seat}+w) - e - g - t. \]
+
+  Here \(w\) is the minimum web on both sides of the bearing seat, \(e\)
+  the throw, \(g\) the running gap, and \(t\) the sleeve wall. The model
+  reserves additional material for any inward tooth offset. Adjust the
+  ring root radius and web in the viewer to compare envelopes. At a 2.5
+  mm web the nominal passage increases to 59.64 mm for a 166 mm shell.
+
+
+5.2 Load sharing and reversal
+─────────────────────────────
+
+  Each shaft drives all four plates. The four mesh zones travel together
+  around the ring, separated by 90 degrees. Equal forces in one
+  transverse plane cancel the net lateral force and the first ovalizing
+  harmonic. Four-lobed distortion can remain. The axial separation of
+  the plates leaves a rocking couple even with equal load. A 25 percent
+  torque share per zone is a design target.  Shaft torque commands alone
+  cannot enforce it. Check the split with four instrumented mesh
+  reactions and measure shell deflection at several angles.
+
+  Zero flank clearance represents the ideal conjugate profiles. To
+  assess lost motion, lock the input shafts, reverse a measured output
+  torque, and record the output angle through zero load. Bearing play,
+  keyed fits, elastic twist and flank clearance all matter. Opposed
+  preload needs a separate compliance and thermal study before assigning
+  a backlash or torque rating.
+
+
+5.3 Study parts
+───────────────
+
+  `make nix-print-servo' generates `out/print-servo/assembly.scad', a
+  bill of materials and individual STL files. The print example allows
+  0.15 mm normal tooth relief and 0.05 mm radial seat and cam allowance,
+  giving a 41.19 mm passage. Use `node scripts/export-hub.mjs servo
+  out/print-servo --radius 64 --webmm 2.5' to change the geometry. The
+  ring file is named `tray.stl'.  The annular output supports and motors
+  are space reservations. Shaft and bearing retention, axial spacers,
+  fastener ends, motor couplings and mounting details still need design
+  before powered operation.
+
+
+6 Using the Code
 ════════════════
 
   ┌────

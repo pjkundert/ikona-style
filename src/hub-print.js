@@ -65,7 +65,7 @@ function stackLayers(outer, z0, z1, features) {
   });
 }
 /** Bore for a D-shaft of diameter pin, its flat 0.5 mm deep and facing direction dir, plus radial clearance. */
-function dBore(pin, clearance, dir) {
+export function dBore(pin, clearance, dir) {
   const r = pin / 2 + clearance, a = Math.acos((pin / 2 - 0.5 + clearance) / r);
   return arc(r, dir + a, dir + TAU - a, 48);
 }

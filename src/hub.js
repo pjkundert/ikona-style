@@ -57,7 +57,7 @@ const rot = ([x, y], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) +
  */
 export function hubLayout({ ringTeeth = 41, pinionTeeth = 39, plates = 3, cranks = 5, ringRoot = 32, drumWall = 5,
   stack = 18, plateGap = 0.6, shaftRadius = 3, journalRadius = 2, tol = 0.004, thru = null,
-  plateBearingRadius = null, crankMachines = null } = {}) {
+  plateBearingRadius = null, crankMachines = null, minPlateWeb = null } = {}) {
   if (thru !== null && (!(thru > 0) || cranks < 3)) throw new RangeError('A through bore needs a positive radius and at least three cranks');
   if (crankMachines && thru === null) throw new RangeError('Crank machines require the through-bore layout');
   const g = computeDerivedPair({ ringTeeth, pinionTeeth, samples: 120, toothSamples: 24 });
@@ -69,12 +69,20 @@ export function hubLayout({ ringTeeth = 41, pinionTeeth = 39, plates = 3, cranks
   let z = -stack / 2;
   const layers = lay.widths.map((w, i) => {
     const z0 = z; z += w * unit + plateGap;
-    return { alpha: (lay.phaseDeg[i] * Math.PI) / 180, beta: lay.beta[i], width: w * unit, z0, z1: z0 + w * unit, name: plates === 3 ? (w > 1 ? 'B' : 'A') : 'AB'[i] };
+    return { alpha: (lay.phaseDeg[i] * Math.PI) / 180, beta: lay.beta[i], width: w * unit, z0, z1: z0 + w * unit, name: plates === 3 ? (w > 1 ? 'B' : 'A') : 'ABCD'[i] };
   });
+  const rPlateRoot = g.pinion.rootRadius * m;
+  // With equal inner and outer webs the bearing circle is at the midpoint.
+  // Solve for the largest stationary tube under the moving pinions.
+  if (minPlateWeb !== null) {
+    if (!(minPlateWeb > 0 && plateBearingRadius > 0 && cranks >= 3)) throw new RangeError('Invalid bearing or web constraint');
+    thru = rPlateRoot - 2 * (plateBearingRadius + minPlateWeb) - e - 0.5;
+    if (thru <= 0) throw new RangeError('No space for a central tube');
+  }
   const rShaftLobe = thru === null ? shaftRadius + e + 0.8 : 0;
   const rBore = thru === null ? rShaftLobe + 1.2 : thru + e + 0.5;             // swept bore, including radial running clearance
   const rCrankLobe = journalRadius + e + 0.6, rHole = plateBearingRadius ?? rCrankLobe + 1.0;
-  const rPlateRoot = g.pinion.rootRadius * m, rCrank = (rBore + rPlateRoot) / 2; // crank circle centred in the web
+  const rCrank = (rBore + rPlateRoot) / 2; // crank circle centred in the web
   const crankAt = [...Array(cranks).keys()].map((j) => rot([0, rCrank], (TAU * j) / cranks));
   const scale = (pts) => pts.map(([x, y]) => [x * m, y * m]);
   const L = {
